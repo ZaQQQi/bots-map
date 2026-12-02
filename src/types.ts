@@ -71,6 +71,10 @@ export interface Routine {
   status: RoutineStatus;
   pausedSince: string | null;
   lastRun: string | null;
+  /** С какой даты рутина работает / включена (необязательно) */
+  since?: string | null;
+  /** Ожидаемый следующий запуск (необязательно) */
+  nextRun?: string | null;
   note: string;
   fields: Field[];
 }

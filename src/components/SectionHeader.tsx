@@ -1,36 +1,109 @@
 import { Play } from 'lucide-react';
+import { useRef, useState } from 'react';
 import { computeSectionCounters, data, getSection } from '../lib/data';
 import { useApp } from '../context/AppContext';
+import {
+  CounterListDialog,
+  type CounterDialogMode,
+} from './CounterListDialog';
 
 export function SectionHeader({ sectionId }: { sectionId: string }) {
   const section = getSection(sectionId);
   const { startTour } = useApp();
+  const [dialogMode, setDialogMode] = useState<CounterDialogMode | null>(null);
+  const returnFocusRef = useRef<HTMLElement | null>(null);
+  const dialogPanelId = 'counter-list-dialog-panel';
+
   if (!section) return null;
 
   const c = computeSectionCounters(section);
+
+  function openDialog(
+    mode: CounterDialogMode,
+    el: HTMLButtonElement | null,
+  ) {
+    returnFocusRef.current = el;
+    setDialogMode(mode);
+  }
+
+  function onCounterKey(
+    e: React.KeyboardEvent,
+    mode: CounterDialogMode,
+    el: HTMLButtonElement | null,
+  ) {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      openDialog(mode, el);
+    }
+  }
 
   return (
     <header className="section-header">
       <h2>{section.title}</h2>
       <p className="desc">{section.description}</p>
       <div className="counters">
-        <div className="counter-card">
+        <button
+          type="button"
+          className="counter-card counter-card--btn"
+          aria-label={`${c.bots} ботов, открыть список`}
+          aria-expanded={dialogMode === 'bots'}
+          aria-controls={dialogPanelId}
+          onClick={(e) => openDialog('bots', e.currentTarget)}
+          onKeyDown={(e) => onCounterKey(e, 'bots', e.currentTarget)}
+        >
           <div className="value">{c.bots}</div>
           <div className="label">Ботов</div>
           <div className="sub">
             работают {c.botsActive} · простаивают{' '}
             {c.botsIdle + c.botsDormant}
           </div>
-        </div>
-        <div className="counter-card">
+          <span className="counter-hint">Нажми, чтобы открыть список</span>
+        </button>
+        <button
+          type="button"
+          className="counter-card counter-card--btn"
+          aria-label={`${c.routinesActive} рутин работает, открыть список`}
+          aria-expanded={dialogMode === 'routines-active'}
+          aria-controls={dialogPanelId}
+          onClick={(e) => openDialog('routines-active', e.currentTarget)}
+          onKeyDown={(e) =>
+            onCounterKey(e, 'routines-active', e.currentTarget)
+          }
+        >
           <div className="value">{c.routinesActive}</div>
           <div className="label">Рутин работает</div>
-        </div>
-        <div className="counter-card">
-          <div className="value">{c.routinesPaused}</div>
-          <div className="label">Рутин на паузе</div>
+          <span className="counter-hint">Нажми, чтобы открыть список</span>
+        </button>
+        <div className="counter-card counter-card--stack">
+          <button
+            type="button"
+            className="counter-card counter-card--btn counter-card--inner"
+            aria-label={`${c.routinesPaused} рутин на паузе, открыть список`}
+            aria-expanded={dialogMode === 'routines-paused'}
+            aria-controls={dialogPanelId}
+            onClick={(e) => openDialog('routines-paused', e.currentTarget)}
+            onKeyDown={(e) =>
+              onCounterKey(e, 'routines-paused', e.currentTarget)
+            }
+          >
+            <div className="value">{c.routinesPaused}</div>
+            <div className="label">Рутин на паузе</div>
+            <span className="counter-hint">Нажми, чтобы открыть список</span>
+          </button>
           {c.routinesUnknown > 0 && (
-            <div className="sub">ещё {c.routinesUnknown} не проверено</div>
+            <button
+              type="button"
+              className="counter-unknown-btn"
+              aria-label={`${c.routinesUnknown} рутин не проверено, открыть список`}
+              aria-expanded={dialogMode === 'routines-unknown'}
+              aria-controls={dialogPanelId}
+              onClick={(e) => openDialog('routines-unknown', e.currentTarget)}
+              onKeyDown={(e) =>
+                onCounterKey(e, 'routines-unknown', e.currentTarget)
+              }
+            >
+              ещё {c.routinesUnknown} не проверено
+            </button>
           )}
         </div>
       </div>
@@ -63,6 +136,14 @@ export function SectionHeader({ sectionId }: { sectionId: string }) {
             <span>тонкий пунктир: Начальника раздаёт задачи</span>
           </div>
         </div>
+      )}
+      {dialogMode && (
+        <CounterListDialog
+          sectionId={sectionId}
+          mode={dialogMode}
+          onClose={() => setDialogMode(null)}
+          returnFocusRef={returnFocusRef}
+        />
       )}
     </header>
   );

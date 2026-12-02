@@ -42,8 +42,29 @@ for (const e of data.edges ?? []) {
   if (!nodeIds.has(e.target)) fail(`ребро «${e.id}»: target «${e.target}» не найден среди nodes`);
 }
 
+const optionalDateRe =
+  /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})?)?$/;
+
+function validateOptionalRoutineDate(routine, fieldName) {
+  if (!(fieldName in routine)) return;
+  const v = routine[fieldName];
+  if (v === null || v === undefined) return;
+  if (typeof v !== 'string' || v.trim() === '') {
+    fail(
+      `рутина «${routine.id}»: поле «${fieldName}» должно быть null или непустой строкой`,
+    );
+  }
+  if (!optionalDateRe.test(v.trim())) {
+    fail(
+      `рутина «${routine.id}»: поле «${fieldName}» должно быть датой YYYY-MM-DD или ISO-датой/временем`,
+    );
+  }
+}
+
 for (const r of data.routines ?? []) {
   if (!nodeIds.has(r.botId)) fail(`рутина «${r.id}»: botId «${r.botId}» не найден среди nodes`);
+  validateOptionalRoutineDate(r, 'since');
+  validateOptionalRoutineDate(r, 'nextRun');
 }
 
 for (const n of data.nodes ?? []) {

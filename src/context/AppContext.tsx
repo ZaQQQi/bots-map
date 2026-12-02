@@ -29,6 +29,8 @@ interface AppContextValue {
   setPaletteOpen: (v: boolean) => void;
   graphKey: number;
   bumpGraphKey: () => void;
+  pendingSelectNodeId: string | null;
+  setPendingSelectNodeId: (id: string | null) => void;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -42,6 +44,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [tour, setTour] = useState<TourState | null>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [graphKey, setGraphKey] = useState(0);
+  const [pendingSelectNodeId, setPendingSelectNodeId] = useState<
+    string | null
+  >(null);
 
   const startTour = useCallback((tourId: string) => {
     setTour({ tourId, stepIndex: 0, autoPlay: false });
@@ -76,6 +81,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setPaletteOpen,
       graphKey,
       bumpGraphKey,
+      pendingSelectNodeId,
+      setPendingSelectNodeId,
     }),
     [
       showSensitive,
@@ -89,6 +96,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       paletteOpen,
       graphKey,
       bumpGraphKey,
+      pendingSelectNodeId,
     ],
   );
 

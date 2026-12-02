@@ -5,6 +5,7 @@ import type {
   Category,
   EdgeData,
   Routine,
+  RoutineTrigger,
   Section,
   SectionCounters,
   Tour,
@@ -74,13 +75,46 @@ export function routinesInSection(section: Section): Routine[] {
   return data.routines.filter((r) => botIds.has(r.botId));
 }
 
+export function botsInSection(section: Section): BotNodeData[] {
+  if (section.kind === 'routines' || section.id === 'all') {
+    return data.nodes.filter((n) => n.type === 'bot');
+  }
+  return section.nodeIds
+    .map((id) => nodeMap.get(id))
+    .filter((n): n is BotNodeData => !!n && n.type === 'bot');
+}
+
+export function triggerHumanLabel(trigger: RoutineTrigger): string {
+  switch (trigger) {
+    case 'cron':
+      return 'по расписанию';
+    case 'webhook':
+      return 'по событию';
+    case 'webhook+cron':
+      return 'по событию и по расписанию';
+    case 'email':
+      return 'по письму';
+    default:
+      return trigger;
+  }
+}
+
+export function resolveGraphSectionForNode(
+  nodeId: string,
+  currentSectionId: string,
+): string {
+  const current = getSection(currentSectionId);
+  if (current?.kind === 'graph' && current.nodeIds.includes(nodeId)) {
+    return currentSectionId;
+  }
+  const all = getSection('all');
+  if (all?.nodeIds.includes(nodeId)) return 'all';
+  const sections = findSectionsForNode(nodeId);
+  return sections[0]?.id ?? 'all';
+}
+
 export function computeSectionCounters(section: Section): SectionCounters {
-  const bots =
-    section.kind === 'routines' || section.id === 'all'
-      ? data.nodes.filter((n) => n.type === 'bot')
-      : section.nodeIds
-          .map((id) => nodeMap.get(id))
-          .filter((n): n is BotNodeData => !!n && n.type === 'bot');
+  const bots = botsInSection(section);
 
   let botsActive = 0;
   let botsIdle = 0;

@@ -14,12 +14,24 @@ function SectionPage() {
   const { sectionId = 'all' } = useParams();
   const sid = routeToSection(sectionId);
   const section = getSection(sid);
-  const { bumpGraphKey, setSelectedNodeId } = useApp();
+  const {
+    bumpGraphKey,
+    setSelectedNodeId,
+    pendingSelectNodeId,
+    setPendingSelectNodeId,
+  } = useApp();
 
   useEffect(() => {
     bumpGraphKey();
-    setSelectedNodeId(null);
-  }, [sid, bumpGraphKey, setSelectedNodeId]);
+    if (pendingSelectNodeId) {
+      setSelectedNodeId(pendingSelectNodeId);
+      setPendingSelectNodeId(null);
+    } else {
+      setSelectedNodeId(null);
+    }
+    // pendingSelectNodeId читаем только при смене раздела (см. промпт: выделение после навигации)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- намеренно только sid
+  }, [sid, bumpGraphKey, setSelectedNodeId, setPendingSelectNodeId]);
 
   if (!section) return null;
 
