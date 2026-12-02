@@ -4,9 +4,9 @@ import type { LayoutResult, StationLabelSide } from './types';
 import { Alloc, longestSegmentMid, mean, roundedPolyline, type Pt } from './geom';
 import { nodesInSection, sectionWorkingEdges } from './shared';
 
-const R = 13; // радиус станции
-const LAYER_GAP = 270;
-const ROW = 104;
+const R = 16; // радиус станции (хватает круглой аватарке)
+const LAYER_GAP = 280;
+const ROW = 112;
 const LM = 90;
 const TOP = 250;
 

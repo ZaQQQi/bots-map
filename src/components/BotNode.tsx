@@ -2,8 +2,8 @@ import { memo } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { getCategory, routinesForBot } from '../lib/data';
 import { data } from '../lib/data';
-import { resolveIcon } from '../lib/icons';
 import type { BotNodeData } from '../types';
+import { NodeAvatar } from './NodeAvatar';
 
 export interface BotNodeFlowData {
   node: BotNodeData;
@@ -72,12 +72,16 @@ function BotNodeComponent({ data: d }: NodeProps) {
     const textCls = `station__label station__label--${stationLabel}`;
     return (
       <div
-        className={`station${selected ? ' selected' : ''}${dimmed ? ' dimmed' : ''}${highlighted ? ' highlighted' : ''}${isTransfer ? ' station--transfer' : ''}${node.state === 'dormant' ? ' station--dormant' : ''}`}
+        className={`station${selected ? ' selected' : ''}${dimmed ? ' dimmed' : ''}${highlighted ? ' highlighted' : ''}${isTransfer ? ' station--transfer' : ''}${node.state === 'dormant' ? ' station--dormant' : ''}${node.type === 'bot' && node.avatar ? ' station--avatar' : ''}`}
         style={{ width: size?.w ?? 26, height: size?.h ?? 26, borderColor: color }}
         title={stateLabel}
       >
         {handles}
-        <span className={`state-dot ${node.state}`} />
+        {node.type === 'bot' && node.avatar ? (
+          <NodeAvatar node={node} size={(size?.w ?? 32) - 6} className="station__avatar" />
+        ) : (
+          <span className={`state-dot ${node.state}`} />
+        )}
         <div className={textCls}>
           <div className="station__title">{node.title}</div>
           <div className="station__sub">{node.subtitle}</div>
@@ -98,12 +102,7 @@ function BotNodeComponent({ data: d }: NodeProps) {
       title={stateLabel}
     >
       {handles}
-      <div
-        className="bot-node__icon"
-        style={{ background: `${color}22`, color }}
-      >
-        {resolveIcon(node.icon, compact ? 16 : 22)}
-      </div>
+      <NodeAvatar node={node} size={compact ? 30 : 44} className="bot-node__icon" />
       <div className="bot-node__body">
         <div className="bot-node__title">{node.title}</div>
         <div className="bot-node__subtitle">{node.subtitle}</div>

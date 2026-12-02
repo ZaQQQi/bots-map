@@ -57,14 +57,25 @@ export function layoutOrbits(section: Section): LayoutResult {
         nodes.indexOf(a) - nodes.indexOf(b),
     );
   const svcs = nodes.filter((n) => n.type === 'service');
-  const nb = Math.max(bots.length, 1);
 
-  const a1 = Math.max(230, nb * 50);
-  const b1 = Math.max(140, nb * 25);
-  const a2 = a1 + ORBIT_W + 90;
-  const b2 = b1 + ORBIT_H + 110;
-  const cx = a2 + ORBIT_W;
-  const cy = b2 + ORBIT_H + 20;
+  // Ровные круги (rx = ry). Радиус считается от размера карточки и их числа,
+  // чтобы соседние карточки не накладывались и в центре хватило места для «Начальника».
+  const cardGap = 28;
+  const minR = (n: number) => {
+    const count = Math.max(n, 1);
+    if (count <= 1) return 260;
+    return (ORBIT_W + cardGap) / (2 * Math.sin(Math.PI / count));
+  };
+  const hubKeep = Math.hypot(ORBIT_W, ORBIT_H) + 64;
+  const r1 = Math.max(minR(bots.length), hubKeep, 280);
+  const r2 = Math.max(r1 + ORBIT_W + 32, minR(svcs.length));
+  const a1 = r1;
+  const b1 = r1;
+  const a2 = r2;
+  const b2 = r2;
+  const pad = ORBIT_W / 2 + 48;
+  const cx = r2 + pad;
+  const cy = r2 + pad;
 
   const at = (a: number, b: number, t: number): P => ({
     x: cx + a * Math.cos(t),
@@ -102,7 +113,10 @@ export function layoutOrbits(section: Section): LayoutResult {
   });
   const sorted = [...svcs].sort((x, y) => want.get(x.id)! - want.get(y.id)!);
   const ang = sorted.map((s) => want.get(s.id)!);
-  const minGap = Math.min(0.5, (Math.PI * 2 * 0.9) / Math.max(sorted.length, 1), 0.26);
+  const minGap = Math.min(
+    Math.PI,
+    2 * Math.asin(Math.min(1, (ORBIT_W + cardGap) / (2 * r2))),
+  );
   for (let it = 0; it < 80; it++) {
     for (let i = 0; i < ang.length; i++) {
       const j = (i + 1) % ang.length;
@@ -169,12 +183,12 @@ export function layoutOrbits(section: Section): LayoutResult {
     }
     svg += `<polygon points="${pts.join(' ')}" fill="${color}" fill-opacity="0.07" stroke="${color}" stroke-opacity="0.28" stroke-width="1"/>`;
     const tm = (t0 + t1) / 2;
-    const lp = polar(0.5, tm);
+    const lp = polar((r1 + r2) / (2 * r2), tm);
     svg += `<text x="${lp.x.toFixed(1)}" y="${lp.y.toFixed(1)}" text-anchor="middle" font-size="12" font-weight="700" letter-spacing="1" fill="${color}" opacity="0.9">${esc((getCategory(cat)?.label ?? cat).toUpperCase())}</text>`;
   });
-  svg += `<ellipse cx="${cx}" cy="${cy}" rx="${a1}" ry="${b1}" fill="none" stroke="#334155" stroke-width="1.2" stroke-dasharray="3 7"/>`;
-  svg += `<ellipse cx="${cx}" cy="${cy}" rx="${a2}" ry="${b2}" fill="none" stroke="#334155" stroke-width="1" stroke-dasharray="2 8"/>`;
-  svg += `<ellipse cx="${cx}" cy="${cy}" rx="${a1 * 0.36}" ry="${b1 * 0.36}" fill="#f59e0b" fill-opacity="0.05" stroke="#f59e0b" stroke-opacity="0.35"/>`;
+  svg += `<circle cx="${cx}" cy="${cy}" r="${r1}" fill="none" stroke="#334155" stroke-width="1.2" stroke-dasharray="3 7"/>`;
+  svg += `<circle cx="${cx}" cy="${cy}" r="${r2}" fill="none" stroke="#334155" stroke-width="1" stroke-dasharray="2 8"/>`;
+  svg += `<circle cx="${cx}" cy="${cy}" r="${Math.max(90, Math.hypot(ORBIT_W, ORBIT_H) / 2 + 18)}" fill="#f59e0b" fill-opacity="0.05" stroke="#f59e0b" stroke-opacity="0.35"/>`;
 
   // Рёбра: от центра к центру под карточками, дуги прижаты к кольцам.
   const edgeMeta: LayoutResult['edgeMeta'] = {};

@@ -8,6 +8,7 @@ import {
   routinesForBot,
 } from '../lib/data';
 import { useApp } from '../context/AppContext';
+import { NodeAvatar } from './NodeAvatar';
 
 function formatField(
   value: string,
@@ -51,8 +52,13 @@ export function DetailPanel() {
       >
         <X size={18} />
       </button>
-      <h3>{node.title}</h3>
-      <div className="subtitle">{node.subtitle}</div>
+      <div className="detail-panel__head">
+        <NodeAvatar node={node} size={52} />
+        <div>
+          <h3>{node.title}</h3>
+          <div className="subtitle">{node.subtitle}</div>
+        </div>
+      </div>
       <div className="detail-section">
         <h4>Роль</h4>
         <p>{node.role}</p>

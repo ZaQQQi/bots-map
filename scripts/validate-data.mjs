@@ -173,4 +173,22 @@ for (const s of data.sections ?? []) {
   }
 }
 
+const avatarsDir = join(root, 'src', 'assets', 'avatars');
+for (const n of data.nodes ?? []) {
+  if (n.avatar === undefined) continue;
+  if (typeof n.avatar !== 'string' || !n.avatar.trim()) {
+    fail(`узел «${n.id}»: avatar должен быть непустой строкой`);
+  }
+  if (n.avatar.includes('/') || n.avatar.includes('\\') || n.avatar.includes('..')) {
+    fail(`узел «${n.id}»: avatar должен быть именем файла без пути`);
+  }
+  try {
+    readFileSync(join(avatarsDir, n.avatar));
+  } catch {
+    fail(
+      `узел «${n.id}»: файл аватарки src/assets/avatars/${n.avatar} не найден`,
+    );
+  }
+}
+
 console.log('Данные bots.json прошли валидацию.');

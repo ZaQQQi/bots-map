@@ -3,9 +3,12 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { groupResults, searchAll } from '../lib/search';
 import {
   findSectionsForNode,
+  getNode,
   routeToSection,
   sectionRoute,
 } from '../lib/data';
+import { NodeAvatar } from './NodeAvatar';
+import { routineById } from '../lib/search';
 import { useApp } from '../context/AppContext';
 
 export function CommandPalette() {
@@ -132,8 +135,17 @@ export function CommandPalette() {
                     onMouseEnter={() => setActiveIndex(thisIdx)}
                     onClick={() => select(item)}
                   >
-                    {item.title}
-                    <small>{item.subtitle}</small>
+                    {(() => {
+                      const node =
+                        item.kind === 'routine'
+                          ? getNode(routineById(item.id)?.botId ?? '')
+                          : getNode(item.id);
+                      return node ? <NodeAvatar node={node} size={28} /> : null;
+                    })()}
+                    <span className="command-item__text">
+                      {item.title}
+                      <small>{item.subtitle}</small>
+                    </span>
                   </button>
                 );
               })}

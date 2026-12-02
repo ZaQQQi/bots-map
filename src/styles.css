@@ -1152,3 +1152,81 @@ body {
   text-shadow: 0 0 4px #0b1020;
   line-height: 1.2;
 }
+/* ===== Аватарки ботов (как в сайдбаре Grok): круглые ===== */
+.node-avatar {
+  display: inline-block;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+  box-sizing: border-box;
+}
+.node-avatar--icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+}
+.bot-node__icon.node-avatar,
+.bot-node__icon.node-avatar--icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: transparent;
+}
+.bot-node--compact .bot-node__icon.node-avatar,
+.bot-node--compact .bot-node__icon.node-avatar--icon {
+  width: 30px;
+  height: 30px;
+}
+.station--avatar {
+  overflow: hidden;
+  background: #0b1020;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-width: 3px;
+}
+.station--avatar .station__avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+.station--transfer.station--avatar {
+  background: #fff;
+  padding: 2px;
+}
+.detail-panel__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 4px;
+}
+.detail-panel__head h3 {
+  margin: 0 0 4px;
+}
+.detail-panel__head .subtitle {
+  margin-bottom: 12px;
+}
+.command-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.command-item__text {
+  min-width: 0;
+  flex: 1;
+}
+.counter-list-card__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.counter-list-card__head .counter-list-card__title {
+  margin-bottom: 0;
+}
+.counter-list-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

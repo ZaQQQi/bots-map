@@ -35,6 +35,8 @@ export interface BotNodeData {
   title: string;
   subtitle: string;
   icon: string;
+  /** Имя файла в src/assets/avatars/; если нет — рисуем icon. Только у ботов. */
+  avatar?: string;
   state: NodeState;
   lastActivity?: string;
   lastActivityNote?: string;

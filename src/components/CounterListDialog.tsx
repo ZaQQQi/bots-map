@@ -16,6 +16,7 @@ import {
   triggerHumanLabel,
 } from '../lib/data';
 import type { BotNodeData, NodeState, Routine } from '../types';
+import { NodeAvatar } from './NodeAvatar';
 
 export type CounterDialogMode =
   | 'bots'
@@ -301,6 +302,9 @@ export function CounterListDialog({
                   className="counter-list-link"
                   onClick={() => goToBot(r.botId)}
                 >
+                  {getNode(r.botId) && (
+                    <NodeAvatar node={getNode(r.botId)!} size={22} />
+                  )}
                   {getNode(r.botId)?.title ?? r.botId}
                 </button>
                 <div>
@@ -358,7 +362,10 @@ export function CounterListDialog({
                   className="counter-list-card counter-list-card--clickable"
                   onClick={() => goToBot(b.id)}
                 >
-                  <div className="counter-list-card__title">{b.title}</div>
+                  <div className="counter-list-card__head">
+                    <NodeAvatar node={b} size={36} />
+                    <div className="counter-list-card__title">{b.title}</div>
+                  </div>
                   <div>{data.stateLabels[b.state]}</div>
                   <div className="counter-list-muted">
                     Последняя активность: {activity}
