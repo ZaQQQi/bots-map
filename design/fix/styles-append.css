@@ -1,0 +1,119 @@
+/* ===== Схемы: компактные карточки, станции метро, группы ===== */
+.layout-group-node {
+  border-style: solid;
+  border-width: 1px;
+}
+.layout-group-node--banner {
+  align-items: flex-start;
+}
+.layout-group-node__label {
+  text-transform: none;
+  font-size: 13px;
+  letter-spacing: 0;
+  font-weight: 700;
+}
+.layout-group-text {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+}
+.bot-node--compact {
+  box-sizing: border-box;
+  padding: 6px 10px;
+  gap: 8px;
+  align-items: center;
+  min-height: 0;
+  border-radius: 10px;
+  overflow: hidden;
+}
+.bot-node--compact .bot-node__icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+.bot-node--compact .bot-node__title {
+  font-size: 12.5px;
+  line-height: 1.25;
+}
+.bot-node--compact .bot-node__subtitle {
+  font-size: 10.5px;
+  line-height: 1.25;
+}
+.bot-node--compact .bot-node__meta {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  margin: 0;
+}
+.station {
+  box-sizing: border-box;
+  border-radius: 50%;
+  border: 4px solid;
+  background: #0b1020;
+  position: relative;
+  cursor: pointer;
+  transition: box-shadow 0.15s, opacity 0.2s;
+}
+.station.station--transfer {
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.25);
+}
+.station.station--dormant {
+  opacity: 0.55;
+}
+.station.selected {
+  box-shadow: 0 0 0 3px var(--accent);
+}
+.station.dimmed {
+  opacity: 0.25;
+}
+.station.highlighted {
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.8);
+}
+.station .state-dot {
+  display: none;
+}
+.station__label {
+  position: absolute;
+  width: 190px;
+  text-align: center;
+  pointer-events: none;
+}
+.station__label--down {
+  top: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.station__label--up {
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.station__label--right {
+  left: 28px;
+  top: 50%;
+  transform: translateY(-50%);
+  text-align: left;
+}
+.station__label--left {
+  right: 28px;
+  top: 50%;
+  transform: translateY(-50%);
+  text-align: right;
+}
+.station__title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text);
+  text-shadow: 0 0 4px #0b1020, 0 0 4px #0b1020;
+  line-height: 1.2;
+}
+.station__sub {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  text-shadow: 0 0 4px #0b1020;
+  line-height: 1.2;
+}

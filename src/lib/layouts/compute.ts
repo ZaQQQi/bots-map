@@ -27,8 +27,8 @@ export function computeGraphLayout(
 
 export const LAYOUT_HINTS: Record<GraphLayoutId, string | undefined> = {
   current: undefined,
-  lanes: undefined,
-  orbits: undefined,
-  metro: 'Ветка = цепочка работы',
-  clusters: 'Толщина между кластерами = число связей',
+  lanes: 'Слева направо: источник → бот → результат',
+  orbits: 'В центре — Начальника, кольцо ботов, снаружи сервисы',
+  metro: 'Ветка = цепочка работы, кольцо = пересадка',
+  clusters: 'Толщина магистрали и цифра = число связей между блоками',
 };

@@ -50,7 +50,7 @@ function FitOnSection({
           padding: 0.4,
         });
       } else {
-        fitView({ duration: 400, padding: 0.2 });
+        fitView({ duration: 400, padding: 0.06, maxZoom: 1.1 });
       }
     }, 50);
     return () => clearTimeout(t);
@@ -106,11 +106,16 @@ export function GraphView({ sectionId }: { sectionId: string }) {
           width: g.width,
           height: g.height,
           color: g.color,
+          kind: g.kind ?? 'band',
+          svg: g.svg,
+          ox: g.x,
+          oy: g.y,
         },
         draggable: false,
         selectable: false,
         connectable: false,
-        zIndex: -2,
+        focusable: false,
+        zIndex: g.kind === 'svg' ? (g.zIndex ?? -1) : g.kind === 'text' ? -1 : -2,
       })),
     [layoutResult.groups],
   );
@@ -134,6 +139,11 @@ export function GraphView({ sectionId }: { sectionId: string }) {
           highlighted,
           categoryColor: cat?.color ?? '#64748b',
           isTransfer: layoutResult.transferNodes.has(id),
+          variant: layoutResult.boxes[id]?.variant ?? 'card',
+          size: layoutResult.boxes[id]
+            ? { w: layoutResult.boxes[id].w, h: layoutResult.boxes[id].h }
+            : undefined,
+          stationLabel: layoutResult.stationLabel[id] ?? 'down',
         },
         selectable: true,
         draggable: false,
@@ -153,21 +163,41 @@ export function GraphView({ sectionId }: { sectionId: string }) {
 
   const edges: Edge[] = useMemo(() => {
     const all = edgesForSection(section);
-    const visible = showHubEdges
-      ? all
-      : all.filter((e) => e.kind !== 'hub');
+    const visible = (showHubEdges ? all : all.filter((e) => e.kind !== 'hub')).filter(
+      (e) => !layoutResult.edgeMeta[e.id]?.hidden,
+    );
     return visible.map((e) => {
       const meta = layoutResult.edgeMeta[e.id] ?? {};
       const highlighted = tourActive && stepEdgeSet.has(e.id);
       const dimmed = tourActive && !highlighted;
       const hubBoost =
         selectedNodeId === 'nachalnika' || stepNodeSet.has('nachalnika');
+      // «Текущая»: выбираем стороны карточек по взаимному положению, а не «низ → верх» для всех.
+      let sourceHandle = meta.sourceHandle;
+      let targetHandle = meta.targetHandle;
+      if (graphLayout === 'current' && e.kind !== 'hub') {
+        const sp = section.layout[e.source];
+        const tp = section.layout[e.target];
+        if (sp && tp) {
+          const dx = tp.x - sp.x;
+          const dy = tp.y - sp.y;
+          if (Math.abs(dx) >= Math.abs(dy) * 0.8) {
+            sourceHandle = dx >= 0 ? 's-r' : 's-l';
+            targetHandle = dx >= 0 ? 't-l' : 't-r';
+          } else {
+            sourceHandle = dy >= 0 ? 's-b' : 's-t';
+            targetHandle = dy >= 0 ? 't-t' : 't-b';
+          }
+        }
+      }
       return {
         id: e.id,
         source: e.source,
         target: e.target,
+        sourceHandle,
+        targetHandle,
         type: 'flowEdge',
-        zIndex: meta.strokeWidth && meta.strokeWidth > 2 ? 0 : -1,
+        zIndex: meta.route ? 0 : meta.strokeWidth && meta.strokeWidth > 2 ? 0 : -1,
         data: {
           edge: e,
           dimmed,
@@ -178,12 +208,14 @@ export function GraphView({ sectionId }: { sectionId: string }) {
           pathStyle: meta.pathStyle,
           strokeWidthOverride: meta.strokeWidth,
           lineColor: meta.lineColor,
+          route: meta.route,
         },
       };
     });
   }, [
     section,
     showHubEdges,
+    graphLayout,
     layoutResult.edgeMeta,
     tourActive,
     stepEdgeSet,
@@ -226,7 +258,8 @@ export function GraphView({ sectionId }: { sectionId: string }) {
         onEdgeMouseEnter={onEdgeMouseEnter}
         onEdgeMouseLeave={onEdgeMouseLeave}
         fitView
-        minZoom={0.15}
+        fitViewOptions={{ padding: 0.06, maxZoom: 1.1 }}
+        minZoom={0.1}
         maxZoom={1.5}
         proOptions={{ hideAttribution: true }}
       >
