@@ -11,6 +11,7 @@ export interface BotNodeFlowData {
   dimmed: boolean;
   highlighted: boolean;
   categoryColor: string;
+  isTransfer?: boolean;
 }
 
 function routineCounts(bot: BotNodeData) {
@@ -26,7 +27,8 @@ function routineCounts(bot: BotNodeData) {
 
 function BotNodeComponent({ data: d }: NodeProps) {
   const fd = d as unknown as BotNodeFlowData;
-  const { node, selected, dimmed, highlighted, categoryColor } = fd;
+  const { node, selected, dimmed, highlighted, categoryColor, isTransfer } =
+    fd;
   const cat = getCategory(node.category);
   const color = categoryColor || cat?.color || '#64748b';
   const className = [
@@ -42,7 +44,10 @@ function BotNodeComponent({ data: d }: NodeProps) {
   const stateLabel = data.stateLabels[node.state];
 
   return (
-  <div className={className} title={stateLabel}>
+    <div
+      className={`${className}${isTransfer ? ' bot-node--transfer' : ''}`}
+      title={stateLabel}
+    >
       <Handle type="target" position={Position.Top} style={{ opacity: 0 }} />
       <Handle type="source" position={Position.Bottom} style={{ opacity: 0 }} />
       <Handle type="target" position={Position.Left} style={{ opacity: 0 }} />

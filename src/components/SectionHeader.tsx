@@ -6,10 +6,13 @@ import {
   CounterListDialog,
   type CounterDialogMode,
 } from './CounterListDialog';
+import { LayoutSwitcher, layoutLegendHint } from './LayoutSwitcher';
+import { useGraphLayout } from '../context/GraphLayoutContext';
 
 export function SectionHeader({ sectionId }: { sectionId: string }) {
   const section = getSection(sectionId);
   const { startTour } = useApp();
+  const { graphLayout } = useGraphLayout();
   const [dialogMode, setDialogMode] = useState<CounterDialogMode | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const dialogPanelId = 'counter-list-dialog-panel';
@@ -117,6 +120,7 @@ export function SectionHeader({ sectionId }: { sectionId: string }) {
           Объяснить схему по шагам
         </button>
       )}
+      {section.kind === 'graph' && <LayoutSwitcher />}
       {section.kind === 'graph' && (
         <div className="legend-row">
           <div className="legend-cats">
@@ -131,9 +135,9 @@ export function SectionHeader({ sectionId }: { sectionId: string }) {
             ))}
           </div>
           <div className="legend-edges">
-            <span>бегущие точки: работает</span>
-            <span>серый пунктир: на паузе</span>
-            <span>тонкий пунктир: Начальника раздаёт задачи</span>
+            {layoutLegendHint(graphLayout).map((t) => (
+              <span key={t}>{t}</span>
+            ))}
           </div>
         </div>
       )}

@@ -2,7 +2,7 @@ import { Lock, X } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 const DIALOG_PANEL_ID = 'counter-list-dialog-panel';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import {
   botsInSection,
@@ -94,6 +94,7 @@ export function CounterListDialog({
   const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
   const navigate = useNavigate();
+  const location = useLocation();
   const {
     showSensitive,
     setSelectedNodeId,
@@ -196,7 +197,10 @@ export function CounterListDialog({
 
     if (needsNav) {
       setPendingSelectNodeId(botId);
-      navigate(sectionRoute(targetSection));
+      navigate({
+        pathname: sectionRoute(targetSection),
+        search: location.search,
+      });
     } else {
       setSelectedNodeId(botId);
       bumpGraphKey();

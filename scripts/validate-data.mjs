@@ -36,6 +36,7 @@ const nodeIds = new Set((data.nodes ?? []).map((n) => n.id));
 const edgeIds = new Set((data.edges ?? []).map((e) => e.id));
 const routineIds = new Set((data.routines ?? []).map((r) => r.id));
 const tourIds = new Set((data.tours ?? []).map((t) => t.id));
+const categoryIds = new Set((data.categories ?? []).map((c) => c.id));
 
 for (const e of data.edges ?? []) {
   if (!nodeIds.has(e.source)) fail(`ребро «${e.id}»: source «${e.source}» не найден среди nodes`);
@@ -87,6 +88,72 @@ for (const t of data.tours ?? []) {
     }
     for (const eid of step.edgeIds ?? []) {
       if (!edgeIds.has(eid)) fail(`тур «${t.id}»: неизвестный edgeId «${eid}» в шаге`);
+    }
+  }
+}
+
+function validateSchemeArray(arr, path, requireColor = true) {
+  if (!arr) return;
+  if (!Array.isArray(arr)) fail(`${path} должен быть массивом`);
+  const seen = new Set();
+  for (const item of arr) {
+    if (!item.id || typeof item.id !== 'string' || !item.id.trim()) {
+      fail(`${path}: у элемента нужен непустой id`);
+    }
+    if (seen.has(item.id)) fail(`${path}: повторяющийся id «${item.id}»`);
+    seen.add(item.id);
+    if (!item.label || typeof item.label !== 'string' || !item.label.trim()) {
+      fail(`${path}: у «${item.id}» нужен непустой label`);
+    }
+    if (requireColor && item.colorCategory && !categoryIds.has(item.colorCategory)) {
+      fail(
+        `${path}: у «${item.id}» colorCategory «${item.colorCategory}» не найден в categories`,
+      );
+    }
+    for (const nid of item.nodeIds ?? []) {
+      if (!nodeIds.has(nid)) {
+        fail(`${path}: у «${item.id}» неизвестный nodeId «${nid}»`);
+      }
+    }
+    for (const eid of item.edgeIds ?? []) {
+      if (!edgeIds.has(eid)) {
+        fail(`${path}: у «${item.id}» неизвестный edgeId «${eid}»`);
+      }
+    }
+  }
+  return seen;
+}
+
+const ls = data.layoutSchemes;
+if (ls !== undefined && ls !== null && typeof ls !== 'object') {
+  fail('layoutSchemes должен быть объектом');
+}
+const laneSchemeIds = validateSchemeArray(ls?.lanes, 'layoutSchemes.lanes');
+const metroLineIds = validateSchemeArray(ls?.metroLines, 'layoutSchemes.metroLines');
+const clusterSchemeIds = validateSchemeArray(ls?.clusters, 'layoutSchemes.clusters');
+
+for (const n of data.nodes ?? []) {
+  if (n.lane !== undefined) {
+    if (typeof n.lane !== 'string' || !n.lane.trim()) {
+      fail(`узел «${n.id}»: lane должен быть непустой строкой`);
+    }
+    if (laneSchemeIds && !laneSchemeIds.has(n.lane)) {
+      fail(
+        `узел «${n.id}»: lane «${n.lane}» не найден в layoutSchemes.lanes`,
+      );
+    }
+  }
+}
+
+for (const e of data.edges ?? []) {
+  if (e.line !== undefined) {
+    if (typeof e.line !== 'string' || !e.line.trim()) {
+      fail(`ребро «${e.id}»: line должен быть непустой строкой`);
+    }
+    if (metroLineIds && !metroLineIds.has(e.line)) {
+      fail(
+        `ребро «${e.id}»: line «${e.line}» не найден в layoutSchemes.metroLines`,
+      );
     }
   }
 }

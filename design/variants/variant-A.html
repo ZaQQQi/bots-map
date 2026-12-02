@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<title>Карта ботов — вариант A</title>
+<style>
+@font-face {
+  font-family: "Golos Text";
+  src: url("fonts/GolosText.ttf") format("truetype");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: block;
+}
+html, body {
+  margin: 0; padding: 0; width: 1600px; height: 1000px;
+  overflow: hidden; background: #0b1120;
+}
+svg { display: block; }
+</style>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
+  <defs>
+    <radialGradient id="bgglow" cx="50%" cy="18%" r="72%">
+      <stop offset="0%" stop-color="#152038" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#0b1120" stop-opacity="0"/>
+    </radialGradient>
+    <marker id="arr-3b82f6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,1.2 L10,5 L0,8.8 Z" fill="#3b82f6"/></marker>
+<marker id="arr-22c55e" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,1.2 L10,5 L0,8.8 Z" fill="#22c55e"/></marker>
+<marker id="arr-06b6d4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,1.2 L10,5 L0,8.8 Z" fill="#06b6d4"/></marker>
+<marker id="arr-64748b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,1.2 L10,5 L0,8.8 Z" fill="#64748b"/></marker>
+<marker id="arr-8b5cf6" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,1.2 L10,5 L0,8.8 Z" fill="#8b5cf6"/></marker>
+<marker id="arr-ec4899" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0,1.2 L10,5 L0,8.8 Z" fill="#ec4899"/></marker>
+    <style type="text/css"><![CDATA[
+      text { font-family: "Golos Text", "IBM Plex Sans", "Noto Sans", sans-serif; fill: #e8eef7; }
+      .kicker { font-size: 12px; font-weight: 600; letter-spacing: 1.6px; fill: #f59e0b; }
+      .title { font-size: 28px; font-weight: 700; fill: #f8fafc; }
+      .meta { font-size: 12px; font-weight: 500; fill: #93a4bf; }
+      .idea { font-size: 12px; font-weight: 400; fill: #7b8ba6; }
+      .lane { font-size: 12px; font-weight: 700; letter-spacing: 1.2px; }
+      .colh { font-size: 10px; font-weight: 600; letter-spacing: 1.4px; fill: #7b8ba6; }
+      .btn { font-size: 13px; font-weight: 650; fill: #f1f5f9; }
+      .svn { font-size: 12px; font-weight: 600; fill: #e2e8f0; }
+      .sub { font-size: 10px; font-weight: 400; fill: #8b9bb4; }
+      .leg { font-size: 11px; font-weight: 500; fill: #93a4bf; }
+      .elbl { font-size: 10px; font-weight: 500; fill: #b7c5d8; }
+      .chip { font-size: 10px; font-weight: 600; }
+      .note { font-size: 11px; font-weight: 400; fill: #8b9bb4; }
+      .sect { font-size: 13px; font-weight: 700; letter-spacing: 0.8px; }
+      .stname { font-size: 12px; font-weight: 650; fill: #f1f5f9; }
+      .stsub { font-size: 9px; font-weight: 400; fill: #8b9bb4; }
+      .cnt { font-size: 11px; font-weight: 700; fill: #e8eef7; }
+    ]]></style>
+  </defs>
+  
+  <rect x="0" y="0" width="1600" height="1000" fill="#0b1120"/>
+  <rect x="0" y="0" width="1600" height="1000" fill="url(#bgglow)"/>
+  <rect x="0" y="0" width="8" height="1000" fill="#f59e0b"/>
+  <text x="28" y="32" class="kicker">КАРТА БОТОВ  ·  ВАРИАНТ A</text>
+  <text x="28" y="62" class="title">Дорожки по направлениям</text>
+  <text x="1572" y="32" class="meta" text-anchor="end">12 ботов  ·  11 сервисов  ·  41 связь  ·  25 рутин</text>
+  <text x="1572" y="54" class="idea" text-anchor="end">Поток слева направо: источник → бот → результат. Начальника — полоса сверху, без 11 пунктиров.</text>
+  <line x1="28" y1="74" x2="1572" y2="74" stroke="#243044" stroke-width="1"/>
+
+
+  <rect x="28" y="84" width="1544" height="52" rx="12" fill="#1a1408" stroke="#f59e0b" stroke-width="1.4"/>
+  <rect x="28" y="84" width="8" height="52" rx="4" fill="#f59e0b"/>
+  <text x="52" y="106" class="btn" fill="#f59e0b">Начальника</text>
+  <text x="52" y="122" class="sub">Единая точка входа · задачи выдаёт по запросу, постоянных линий к ботам нет</text>
+
+<rect x="560" y="100" width="55.599999999999994" height="20" rx="10" fill="#0b1120" stroke="#3b82f6" stroke-width="1"/><text x="587.8" y="114" class="chip" text-anchor="middle" fill="#3b82f6">Wallet</text>
+<rect x="621.6" y="100" width="49.0" height="20" rx="10" fill="#0b1120" stroke="#3b82f6" stroke-width="1"/><text x="646.1" y="114" class="chip" text-anchor="middle" fill="#3b82f6">Обзор</text>
+<rect x="676.6" y="100" width="108.39999999999999" height="20" rx="10" fill="#0b1120" stroke="#3b82f6" stroke-width="1"/><text x="730.8000000000001" y="114" class="chip" text-anchor="middle" fill="#3b82f6">OpenMarket BOT</text>
+<rect x="791.0" y="100" width="82.0" height="20" rx="10" fill="#0b1120" stroke="#3b82f6" stroke-width="1"/><text x="832.0" y="114" class="chip" text-anchor="middle" fill="#3b82f6">Индикаторы</text>
+<rect x="879.0" y="100" width="62.199999999999996" height="20" rx="10" fill="#0b1120" stroke="#06b6d4" stroke-width="1"/><text x="910.1" y="114" class="chip" text-anchor="middle" fill="#06b6d4">X посты</text>
+<rect x="947.2" y="100" width="82.0" height="20" rx="10" fill="#0b1120" stroke="#06b6d4" stroke-width="1"/><text x="988.2" y="114" class="chip" text-anchor="middle" fill="#06b6d4">X слежение</text>
+<rect x="1035.2" y="100" width="49.0" height="20" rx="10" fill="#0b1120" stroke="#14b8a6" stroke-width="1"/><text x="1059.7" y="114" class="chip" text-anchor="middle" fill="#14b8a6">Почта</text>
+<rect x="1090.2" y="100" width="55.599999999999994" height="20" rx="10" fill="#0b1120" stroke="#8b5cf6" stroke-width="1"/><text x="1118.0" y="114" class="chip" text-anchor="middle" fill="#8b5cf6">Журнал</text>
+<rect x="1151.8" y="100" width="42.4" height="20" rx="10" fill="#0b1120" stroke="#8b5cf6" stroke-width="1"/><text x="1173.0" y="114" class="chip" text-anchor="middle" fill="#8b5cf6">Боты</text>
+<rect x="1200.2" y="100" width="55.599999999999994" height="20" rx="10" fill="#0b1120" stroke="#8b5cf6" stroke-width="1"/><text x="1228.0" y="114" class="chip" text-anchor="middle" fill="#8b5cf6">График</text>
+<rect x="1261.8" y="100" width="75.4" height="20" rx="10" fill="#0b1120" stroke="#ec4899" stroke-width="1"/><text x="1299.5" y="114" class="chip" text-anchor="middle" fill="#ec4899">спросилка</text>
+
+  <text x="200" y="156" class="colh">ИСТОЧНИК</text>
+  <text x="700" y="156" class="colh">БОТЫ</text>
+  <text x="1280" y="156" class="colh">РЕЗУЛЬТАТ</text>
+
+
+  <rect x="28" y="166" width="1544" height="200" rx="14" fill="#3b82f6" fill-opacity="0.06" stroke="#3b82f6" stroke-opacity="0.22" stroke-width="1"/>
+  <rect x="28" y="166" width="8" height="200" rx="4" fill="#3b82f6" opacity="0.85"/>
+  <text x="50" y="188" class="lane" fill="#3b82f6">ТРЕЙДИНГ</text>
+
+
+  <rect x="28" y="374" width="1544" height="168" rx="14" fill="#06b6d4" fill-opacity="0.06" stroke="#06b6d4" stroke-opacity="0.22" stroke-width="1"/>
+  <rect x="28" y="374" width="8" height="168" rx="4" fill="#06b6d4" opacity="0.85"/>
+  <text x="50" y="396" class="lane" fill="#06b6d4">X И ПУБЛИКАЦИИ</text>
+
+
+  <rect x="28" y="550" width="1544" height="190" rx="14" fill="#8b5cf6" fill-opacity="0.06" stroke="#8b5cf6" stroke-opacity="0.22" stroke-width="1"/>
+  <rect x="28" y="550" width="8" height="190" rx="4" fill="#8b5cf6" opacity="0.85"/>
+  <text x="50" y="572" class="lane" fill="#8b5cf6">КОД</text>
+
+
+  <rect x="28" y="748" width="1544" height="186" rx="14" fill="#14b8a6" fill-opacity="0.06" stroke="#14b8a6" stroke-opacity="0.22" stroke-width="1"/>
+  <rect x="28" y="748" width="8" height="186" rx="4" fill="#14b8a6" opacity="0.85"/>
+  <text x="50" y="770" class="lane" fill="#14b8a6">ПОЧТА И ПОМОЩНИКИ</text>
+
+<path d="M206.0,220.0 L236.0,220.0" fill="none" stroke="#3b82f6" stroke-width="1.8" opacity="0.95" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-3b82f6)"/>
+<path d="M206.0,220.0 L236.0,220.0" fill="none" stroke="#ffffff" stroke-width="2.1" opacity="0.5" stroke-dasharray="0 16 3.5 28" stroke-linecap="round"/>
+<path d="M386.0,220.0 L520.0,219.0" fill="none" stroke="#3b82f6" stroke-width="1.8" opacity="0.95" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-3b82f6)"/>
+<path d="M386.0,220.0 L520.0,219.0" fill="none" stroke="#ffffff" stroke-width="2.1" opacity="0.5" stroke-dasharray="0 16 3.5 28" stroke-linecap="round"/>
+<path d="M688.0,219.0 L760.0,219.0" fill="none" stroke="#3b82f6" stroke-width="1.8" opacity="0.95" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-3b82f6)"/>
+<path d="M688.0,219.0 L760.0,219.0" fill="none" stroke="#ffffff" stroke-width="2.1" opacity="0.5" stroke-dasharray="0 16 3.5 28" stroke-linecap="round"/>
+<path d="M928.0,219.0 H1100.0 V220.0 H1360.0" fill="none" stroke="#3b82f6" stroke-width="1.8" opacity="0.95" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-3b82f6)"/>
+<path d="M928.0,219.0 H1100.0 V220.0 H1360.0" fill="none" stroke="#ffffff" stroke-width="2.1" opacity="0.5" stroke-dasharray="0 16 3.5 28" stroke-linecap="round"/>
+<path d="M206.0,290.0 H311.0 V242.0" fill="none" stroke="#3b82f6" stroke-width="1.8" opacity="0.95" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-3b82f6)"/>
+<path d="M206.0,290.0 H311.0 V242.0" fill="none" stroke="#ffffff" stroke-width="2.1" opacity="0.5" stroke-dasharray="0 16 3.5 28" stroke-linecap="round"/>
+<path d="M386.0,290.0 H470.0 V246.0 H604.0" fill="none" stroke="#3b82f6" stroke-width="1.8" opacity="0.95" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-3b82f6)"/>
+<path d="M386.0,290.0 H470.0 V246.0 H604.0" fill="none" stroke="#ffffff" stroke-width="2.1" opacity="0.5" stroke-dasharray="0 16 3.5 28" stroke-linecap="round"/>
+<path d="M386.0,290.0 H980.0 V246.0 H844.0" fill="none" stroke="#3b82f6" stroke-width="1.8" opacity="0.95" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-3b82f6)"/>
+<path d="M386.0,290.0 H980.0 V246.0 H844.0" fill="none" stroke="#ffffff" stroke-width="2.1" opacity="0.5" stroke-dasharray="0 16 3.5 28" stroke-linecap="round"/>
+<path d="M604.0,246.0 L604.0,274.0" fill="none" stroke="#3b82f6" stroke-width="1.8" opacity="0.95" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-3b82f6)"/>
+<path d="M604.0,246.0 L604.0,274.0" fill="none" stroke="#ffffff" stroke-width="2.1" opacity="0.5" stroke-dasharray="0 16 3.5 28" stroke-linecap="round"/>
+<path d="M688.0,301.0 L1170.0,296.0" fill="none" stroke="#3b82f6" stroke-width="1.8" opacity="0.95" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-3b82f6)"/>
+<path d="M688.0,301.0 L1170.0,296.0" fill="none" stroke="#ffffff" stroke-width="2.1" opacity="0.5" stroke-dasharray="0 16 3.5 28" stroke-linecap="round"/>
+<path d="M844.0,246.0 V262.0 H688.0 V301.0" fill="none" stroke="#3b82f6" stroke-width="1.8" opacity="0.95" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-3b82f6)"/>
+<path d="M844.0,246.0 V262.0 H688.0 V301.0" fill="none" stroke="#ffffff" stroke-width="2.1" opacity="0.5" stroke-dasharray="0 16 3.5 28" stroke-linecap="round"/>
+<path d="M928.0,219.0 H1100.0 V296.0 H1360.0" fill="none" stroke="#3b82f6" stroke-width="1.8" opacity="0.95" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-3b82f6)"/>
+<path d="M928.0,219.0 H1100.0 V296.0 H1360.0" fill="none" stroke="#ffffff" stroke-width="2.1" opacity="0.5" stroke-dasharray="0 16 3.5 28" stroke-linecap="round"/>
+<path d="M386.0,336.0 H980.0 V246.0 H844.0" fill="none" stroke="#22c55e" stroke-width="1.6" opacity="0.45" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-22c55e)"/>
+<path d="M822.0,431.0 L1170.0,430.0" fill="none" stroke="#06b6d4" stroke-width="1.8" opacity="0.95" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-06b6d4)"/>
+<path d="M822.0,431.0 L1170.0,430.0" fill="none" stroke="#ffffff" stroke-width="2.1" opacity="0.5" stroke-dasharray="0 16 3.5 28" stroke-linecap="round"/>
+<path d="M1320.0,430.0 L1360.0,430.0" fill="none" stroke="#06b6d4" stroke-width="1.8" opacity="0.95" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-06b6d4)"/>
+<path d="M1320.0,430.0 L1360.0,430.0" fill="none" stroke="#ffffff" stroke-width="2.1" opacity="0.5" stroke-dasharray="0 16 3.5 28" stroke-linecap="round"/>
+<path d="M386.0,440.0 L650.0,431.0" fill="none" stroke="#64748b" stroke-width="1.7" opacity="0.9" stroke-dasharray="5.5 5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-64748b)"/>
+<path d="M206.0,440.0 H500.0 V501.0 H650.0" fill="none" stroke="#64748b" stroke-width="1.7" opacity="0.9" stroke-dasharray="5.5 5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-64748b)"/>
+<path d="M822.0,501.0 L1360.0,500.0" fill="none" stroke="#64748b" stroke-width="1.7" opacity="0.9" stroke-dasharray="5.5 5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-64748b)"/>
+<path d="M206.0,646.0 H430.0 V611.0 H520.0" fill="none" stroke="#8b5cf6" stroke-width="1.8" opacity="0.95" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-8b5cf6)"/>
+<path d="M206.0,646.0 H430.0 V611.0 H520.0" fill="none" stroke="#ffffff" stroke-width="2.1" opacity="0.5" stroke-dasharray="0 16 3.5 28" stroke-linecap="round"/>
+<path d="M692.0,611.0 H1080.0 V646.0 H1170.0" fill="none" stroke="#8b5cf6" stroke-width="1.8" opacity="0.95" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-8b5cf6)"/>
+<path d="M692.0,611.0 H1080.0 V646.0 H1170.0" fill="none" stroke="#ffffff" stroke-width="2.1" opacity="0.5" stroke-dasharray="0 16 3.5 28" stroke-linecap="round"/>
+<path d="M692.0,679.0 H1080.0 V646.0 H1170.0" fill="none" stroke="#8b5cf6" stroke-width="1.6" opacity="0.45" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-8b5cf6)"/>
+<path d="M692.0,747.0 H1080.0 V646.0 H1170.0" fill="none" stroke="#64748b" stroke-width="1.7" opacity="0.9" stroke-dasharray="5.5 5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-64748b)"/>
+<path d="M1320.0,646.0 L1360.0,646.0" fill="none" stroke="#8b5cf6" stroke-width="1.8" opacity="0.95" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-8b5cf6)"/>
+<path d="M1320.0,646.0 L1360.0,646.0" fill="none" stroke="#ffffff" stroke-width="2.1" opacity="0.5" stroke-dasharray="0 16 3.5 28" stroke-linecap="round"/>
+<path d="M692.0,679.0 H1518.0 V668.0 H1435.0" fill="none" stroke="#8b5cf6" stroke-width="1.6" opacity="0.45" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-8b5cf6)"/>
+<path d="M206.0,810.0 L650.0,809.0" fill="none" stroke="#64748b" stroke-width="1.7" opacity="0.9" stroke-dasharray="5.5 5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-64748b)"/>
+<path d="M822.0,809.0 L1360.0,810.0" fill="none" stroke="#64748b" stroke-width="1.7" opacity="0.9" stroke-dasharray="5.5 5" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-64748b)"/>
+<path d="M822.0,887.0 L1360.0,882.0" fill="none" stroke="#ec4899" stroke-width="1.8" opacity="0.95" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arr-ec4899)"/>
+<path d="M822.0,887.0 L1360.0,882.0" fill="none" stroke="#ffffff" stroke-width="2.1" opacity="0.5" stroke-dasharray="0 16 3.5 28" stroke-linecap="round"/>
+<rect x="195" y="179" width="40.25" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="200" y="191" class="elbl">ролик</text>
+<rect x="397" y="179" width="88.64999999999999" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="402" y="191" class="elbl">вебхук: ролик</text>
+<rect x="695" y="179" width="76.55" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="700" y="191" class="elbl">расшифровка</text>
+<rect x="1085" y="179" width="46.3" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="1090" y="191" class="elbl">ордера</text>
+<rect x="197" y="247" width="40.25" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="202" y="259" class="elbl">канал</text>
+<rect x="397" y="317" width="58.4" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="402" y="329" class="elbl">субтитры</text>
+<rect x="897" y="345" width="70.5" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="902" y="357" class="elbl">посты Ильи</text>
+<rect x="537" y="255" width="46.3" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="542" y="267" class="elbl">уровни</text>
+<rect x="997" y="281" width="40.25" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="1002" y="293" class="elbl">линии</text>
+<rect x="877" y="241" width="46.3" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="882" y="253" class="elbl">сверка</text>
+<rect x="1085" y="239" width="82.6" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="1090" y="251" class="elbl">сводка 10:00</text>
+<rect x="897" y="357" width="40.25" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="902" y="369" class="elbl">запас</text>
+<rect x="977" y="409" width="76.55" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="982" y="421" class="elbl">треды RU+EN</text>
+<rect x="1285" y="389" width="70.5" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="1290" y="401" class="elbl">публикация</text>
+<rect x="417" y="417" width="94.7" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="422" y="429" class="elbl">сканер с 08.11</text>
+<rect x="427" y="487" width="46.3" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="432" y="499" class="elbl">читает</text>
+<rect x="977" y="489" width="88.64999999999999" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="982" y="501" class="elbl">только важное</text>
+<rect x="327" y="597" width="64.44999999999999" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="332" y="609" class="elbl">отчёты TJ</text>
+<rect x="897" y="597" width="100.75" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="902" y="609" class="elbl">промпты вручную</text>
+<rect x="897" y="725" width="52.35" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="902" y="737" class="elbl">промпты</text>
+<rect x="1285" y="605" width="52.35" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="1290" y="617" class="elbl">коммиты</text>
+<rect x="357" y="789" width="100.75" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="362" y="801" class="elbl">читает входящие</text>
+<rect x="977" y="789" width="82.6" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="982" y="801" class="elbl">сводка писем</text>
+<rect x="977" y="865" width="64.44999999999999" height="16" rx="3" fill="#0b1120" opacity="0.88"/><text x="982" y="877" class="elbl">автоответ</text>
+
+  <g opacity="1.0" class="node">
+    
+    <rect x="56" y="198" width="150" height="44" rx="10" fill="#121826" stroke="#64748b" stroke-width="1.15"/>
+    <rect x="56" y="201" width="4" height="38" rx="2" fill="#64748b"/>
+    <circle cx="193" cy="211" r="4" fill="#22c55e"/>
+    <text x="70" y="219" class="svn">YouTube Ильи</text>
+    <text x="70" y="235" class="sub">Источник роликов</text>
+  </g>
+
+  <g opacity="1.0" class="node">
+    
+    <rect x="236" y="198" width="150" height="44" rx="10" fill="#121826" stroke="#22c55e" stroke-width="1.15"/>
+    <rect x="236" y="201" width="4" height="38" rx="2" fill="#22c55e"/>
+    <circle cx="373" cy="211" r="4" fill="#22c55e"/>
+    <text x="250" y="219" class="svn">ПК Di</text>
+    <text x="250" y="235" class="sub">Journal и наблюдатели</text>
+  </g>
+
+  <g opacity="1.0" class="node">
+    <rect x="520" y="192" width="168" height="54" rx="10" fill="#3b82f6" opacity="0.10"/>
+    <rect x="520" y="192" width="168" height="54" rx="10" fill="#151c2b" stroke="#3b82f6" stroke-width="1.5"/>
+    <rect x="520" y="195" width="4" height="48" rx="2" fill="#3b82f6"/>
+    <circle cx="675" cy="205" r="4" fill="#22c55e"/>
+    <text x="534" y="213" class="btn">Обзор</text>
+    <text x="534" y="229" class="sub">Разбор роликов, PDF</text>
+  </g>
+
+  <g opacity="1.0" class="node">
+    <rect x="760" y="192" width="168" height="54" rx="10" fill="#3b82f6" opacity="0.10"/>
+    <rect x="760" y="192" width="168" height="54" rx="10" fill="#151c2b" stroke="#3b82f6" stroke-width="1.5"/>
+    <rect x="760" y="195" width="4" height="48" rx="2" fill="#3b82f6"/>
+    <circle cx="915" cy="205" r="4" fill="#22c55e"/>
+    <text x="774" y="213" class="btn">Wallet</text>
+    <text x="774" y="229" class="sub">Торговля по Илье</text>
+  </g>
+
+  <g opacity="1.0" class="node">
+    
+    <rect x="1360" y="198" width="150" height="44" rx="10" fill="#121826" stroke="#64748b" stroke-width="1.15"/>
+    <rect x="1360" y="201" width="4" height="38" rx="2" fill="#64748b"/>
+    <circle cx="1497" cy="211" r="4" fill="#22c55e"/>
+    <text x="1374" y="219" class="svn">Hyperliquid</text>
+    <text x="1374" y="235" class="sub">Биржа</text>
+  </g>
+
+  <g opacity="1.0" class="node">
+    
+    <rect x="56" y="268" width="150" height="44" rx="10" fill="#121826" stroke="#64748b" stroke-width="1.15"/>
+    <rect x="56" y="271" width="4" height="38" rx="2" fill="#64748b"/>
+    <circle cx="193" cy="281" r="4" fill="#22c55e"/>
+    <text x="70" y="289" class="svn">Telegram</text>
+    <text x="70" y="305" class="sub">Канал Ильи</text>
+  </g>
+
+  <g opacity="1.0" class="node">
+    
+    <rect x="236" y="268" width="150" height="44" rx="10" fill="#121826" stroke="#64748b" stroke-width="1.15"/>
+    <rect x="236" y="271" width="4" height="38" rx="2" fill="#64748b"/>
+    <circle cx="373" cy="281" r="4" fill="#22c55e"/>
+    <text x="250" y="289" class="svn">GitHub</text>
+    <text x="250" y="305" class="sub">Репозитории Di</text>
+  </g>
+
+  <g opacity="1.0" class="node">
+    <rect x="520" y="274" width="168" height="54" rx="10" fill="#3b82f6" opacity="0.10"/>
+    <rect x="520" y="274" width="168" height="54" rx="10" fill="#151c2b" stroke="#3b82f6" stroke-width="1.5"/>
+    <rect x="520" y="277" width="4" height="48" rx="2" fill="#3b82f6"/>
+    <circle cx="675" cy="287" r="4" fill="#22c55e"/>
+    <text x="534" y="295" class="btn">OpenMarket BOT</text>
+    <text x="534" y="311" class="sub">Линии и уровни</text>
+  </g>
+
+  <g opacity="0.55" class="node">
+    
+    <rect x="760" y="274" width="168" height="54" rx="10" fill="#151c2b" stroke="#3b82f6" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <rect x="760" y="277" width="4" height="48" rx="2" fill="#3b82f6"/>
+    <circle cx="915" cy="287" r="4" fill="#64748b"/>
+    <text x="774" y="295" class="btn">Индикаторы</text>
+    <text x="774" y="311" class="sub">Шпаргалки PDF</text>
+  </g>
+
+  <g opacity="1.0" class="node">
+    
+    <rect x="1170" y="274" width="150" height="44" rx="10" fill="#121826" stroke="#64748b" stroke-width="1.15"/>
+    <rect x="1170" y="277" width="4" height="38" rx="2" fill="#64748b"/>
+    <circle cx="1307" cy="287" r="4" fill="#22c55e"/>
+    <text x="1184" y="295" class="svn">OpenMarket</text>
+    <text x="1184" y="311" class="sub">Графики с разметкой</text>
+  </g>
+
+  <g opacity="1.0" class="node">
+    
+    <rect x="1360" y="274" width="150" height="44" rx="10" fill="#121826" stroke="#64748b" stroke-width="1.15"/>
+    <rect x="1360" y="277" width="4" height="38" rx="2" fill="#64748b"/>
+    <circle cx="1497" cy="287" r="4" fill="#22c55e"/>
+    <text x="1374" y="295" class="svn">Telegram</text>
+    <text x="1374" y="311" class="sub">Сводки и отчёты</text>
+  </g>
+
+  <g opacity="0.84" class="node">
+    
+    <rect x="236" y="316" width="150" height="40" rx="10" fill="#121826" stroke="#22c55e" stroke-width="1.15"/>
+    <rect x="236" y="319" width="4" height="34" rx="2" fill="#22c55e"/>
+    <circle cx="373" cy="329" r="4" fill="#f59e0b"/>
+    <text x="250" y="337" class="svn">box</text>
+    <text x="250" y="353" class="sub">Запасные скрипты</text>
+  </g>
+
+  <g opacity="1.0" class="node">
+    
+    <rect x="56" y="418" width="150" height="44" rx="10" fill="#121826" stroke="#64748b" stroke-width="1.15"/>
+    <rect x="56" y="421" width="4" height="38" rx="2" fill="#64748b"/>
+    <circle cx="193" cy="431" r="4" fill="#22c55e"/>
+    <text x="70" y="439" class="svn">X</text>
+    <text x="70" y="455" class="sub">Публичная лента</text>
+  </g>
+
+  <g opacity="1.0" class="node">
+    
+    <rect x="236" y="418" width="150" height="44" rx="10" fill="#121826" stroke="#22c55e" stroke-width="1.15"/>
+    <rect x="236" y="421" width="4" height="38" rx="2" fill="#22c55e"/>
+    <circle cx="373" cy="431" r="4" fill="#22c55e"/>
+    <text x="250" y="439" class="svn">box</text>
+    <text x="250" y="455" class="sub">Облачный компьютер</text>
+  </g>
+
+  <g opacity="1.0" class="node">
+    <rect x="650" y="404" width="172" height="54" rx="10" fill="#06b6d4" opacity="0.10"/>
+    <rect x="650" y="404" width="172" height="54" rx="10" fill="#151c2b" stroke="#06b6d4" stroke-width="1.5"/>
+    <rect x="650" y="407" width="4" height="48" rx="2" fill="#06b6d4"/>
+    <circle cx="809" cy="417" r="4" fill="#22c55e"/>
+    <text x="664" y="425" class="btn">X посты</text>
+    <text x="664" y="441" class="sub">Треды и публикации</text>
+  </g>
+
+  <g opacity="0.55" class="node">
+    
+    <rect x="650" y="474" width="172" height="54" rx="10" fill="#151c2b" stroke="#06b6d4" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <rect x="650" y="477" width="4" height="48" rx="2" fill="#06b6d4"/>
+    <circle cx="809" cy="487" r="4" fill="#64748b"/>
+    <text x="664" y="495" class="btn">X слежение</text>
+    <text x="664" y="511" class="sub">Посты в X</text>
+  </g>
+
+  <g opacity="1.0" class="node">
+    
+    <rect x="1170" y="408" width="150" height="44" rx="10" fill="#121826" stroke="#64748b" stroke-width="1.15"/>
+    <rect x="1170" y="411" width="4" height="38" rx="2" fill="#64748b"/>
+    <circle cx="1307" cy="421" r="4" fill="#22c55e"/>
+    <text x="1184" y="429" class="svn">Buffer</text>
+    <text x="1184" y="445" class="sub">Публикация в X</text>
+  </g>
+
+  <g opacity="1.0" class="node">
+    
+    <rect x="1360" y="408" width="150" height="44" rx="10" fill="#121826" stroke="#64748b" stroke-width="1.15"/>
+    <rect x="1360" y="411" width="4" height="38" rx="2" fill="#64748b"/>
+    <circle cx="1497" cy="421" r="4" fill="#22c55e"/>
+    <text x="1374" y="429" class="svn">X</text>
+    <text x="1374" y="445" class="sub">Аккаунт Di</text>
+  </g>
+
+  <g opacity="1.0" class="node">
+    
+    <rect x="1360" y="478" width="150" height="44" rx="10" fill="#121826" stroke="#64748b" stroke-width="1.15"/>
+    <rect x="1360" y="481" width="4" height="38" rx="2" fill="#64748b"/>
+    <circle cx="1497" cy="491" r="4" fill="#22c55e"/>
+    <text x="1374" y="499" class="svn">Telegram</text>
+    <text x="1374" y="515" class="sub">Только важное</text>
+  </g>
+
+  <g opacity="1.0" class="node">
+    
+    <rect x="56" y="624" width="150" height="44" rx="10" fill="#121826" stroke="#22c55e" stroke-width="1.15"/>
+    <rect x="56" y="627" width="4" height="38" rx="2" fill="#22c55e"/>
+    <circle cx="193" cy="637" r="4" fill="#22c55e"/>
+    <text x="70" y="645" class="svn">ПК Di</text>
+    <text x="70" y="661" class="sub">Journal и наблюдатели</text>
+  </g>
+
+  <g opacity="1.0" class="node">
+    <rect x="520" y="584" width="172" height="54" rx="10" fill="#8b5cf6" opacity="0.10"/>
+    <rect x="520" y="584" width="172" height="54" rx="10" fill="#151c2b" stroke="#8b5cf6" stroke-width="1.5"/>
+    <rect x="520" y="587" width="4" height="48" rx="2" fill="#8b5cf6"/>
+    <circle cx="679" cy="597" r="4" fill="#22c55e"/>
+    <text x="534" y="605" class="btn">Журнал</text>
+    <text x="534" y="621" class="sub">Trader Journal</text>
+  </g>
+
+  <g opacity="0.84" class="node">
+    
+    <rect x="520" y="652" width="172" height="54" rx="10" fill="#151c2b" stroke="#8b5cf6" stroke-width="1.5"/>
+    <rect x="520" y="655" width="4" height="48" rx="2" fill="#8b5cf6"/>
+    <circle cx="679" cy="665" r="4" fill="#f59e0b"/>
+    <text x="534" y="673" class="btn">Боты</text>
+    <text x="534" y="689" class="sub">Код торговых ботов</text>
+  </g>
+
+  <g opacity="0.55" class="node">
+    
+    <rect x="520" y="720" width="172" height="54" rx="10" fill="#151c2b" stroke="#8b5cf6" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <rect x="520" y="723" width="4" height="48" rx="2" fill="#8b5cf6"/>
+    <circle cx="679" cy="733" r="4" fill="#64748b"/>
+    <text x="534" y="741" class="btn">График</text>
+    <text x="534" y="757" class="sub">Терминал</text>
+  </g>
+
+  <g opacity="1.0" class="node">
+    
+    <rect x="1170" y="624" width="150" height="44" rx="10" fill="#121826" stroke="#64748b" stroke-width="1.15"/>
+    <rect x="1170" y="627" width="4" height="38" rx="2" fill="#64748b"/>
+    <circle cx="1307" cy="637" r="4" fill="#22c55e"/>
+    <text x="1184" y="645" class="svn">Cursor</text>
+    <text x="1184" y="661" class="sub">Редактор с ИИ</text>
+  </g>
+
+  <g opacity="1.0" class="node">
+    
+    <rect x="1360" y="624" width="150" height="44" rx="10" fill="#121826" stroke="#64748b" stroke-width="1.15"/>
+    <rect x="1360" y="627" width="4" height="38" rx="2" fill="#64748b"/>
+    <circle cx="1497" cy="637" r="4" fill="#22c55e"/>
+    <text x="1374" y="645" class="svn">GitHub</text>
+    <text x="1374" y="661" class="sub">Репозитории Di</text>
+  </g>
+
+  <g opacity="0.84" class="node">
+    
+    <rect x="56" y="788" width="150" height="44" rx="10" fill="#121826" stroke="#64748b" stroke-width="1.15"/>
+    <rect x="56" y="791" width="4" height="38" rx="2" fill="#64748b"/>
+    <circle cx="193" cy="801" r="4" fill="#f59e0b"/>
+    <text x="70" y="809" class="svn">Gmail</text>
+    <text x="70" y="825" class="sub">Почта Di, чтение</text>
+  </g>
+
+  <g opacity="0.55" class="node">
+    
+    <rect x="650" y="782" width="172" height="54" rx="10" fill="#151c2b" stroke="#14b8a6" stroke-width="1.5" stroke-dasharray="5 4"/>
+    <rect x="650" y="785" width="4" height="48" rx="2" fill="#14b8a6"/>
+    <circle cx="809" cy="795" r="4" fill="#64748b"/>
+    <text x="664" y="803" class="btn">Почта</text>
+    <text x="664" y="819" class="sub">Сводки писем</text>
+  </g>
+
+  <g opacity="1.0" class="node">
+    
+    <rect x="1360" y="788" width="150" height="44" rx="10" fill="#121826" stroke="#64748b" stroke-width="1.15"/>
+    <rect x="1360" y="791" width="4" height="38" rx="2" fill="#64748b"/>
+    <circle cx="1497" cy="801" r="4" fill="#22c55e"/>
+    <text x="1374" y="809" class="svn">Telegram</text>
+    <text x="1374" y="825" class="sub">Сводки писем</text>
+  </g>
+
+  <g opacity="1.0" class="node">
+    <rect x="650" y="860" width="172" height="54" rx="10" fill="#ec4899" opacity="0.10"/>
+    <rect x="650" y="860" width="172" height="54" rx="10" fill="#151c2b" stroke="#ec4899" stroke-width="1.5"/>
+    <rect x="650" y="863" width="4" height="48" rx="2" fill="#ec4899"/>
+    <circle cx="809" cy="873" r="4" fill="#22c55e"/>
+    <text x="664" y="881" class="btn">спросилка</text>
+    <text x="664" y="897" class="sub">Техпомощь, Telegram</text>
+  </g>
+
+  <g opacity="1.0" class="node">
+    
+    <rect x="1360" y="860" width="150" height="44" rx="10" fill="#121826" stroke="#64748b" stroke-width="1.15"/>
+    <rect x="1360" y="863" width="4" height="38" rx="2" fill="#64748b"/>
+    <circle cx="1497" cy="873" r="4" fill="#22c55e"/>
+    <text x="1374" y="881" class="svn">Telegram</text>
+    <text x="1374" y="897" class="sub">Автоответ</text>
+  </g>
+<text x="400" y="360" class="note">ПК также выгружает сделки в Wallet ≈ 07:50</text>
+<text x="530" y="338" class="note">справка для Wallet (не команда)</text>
+<text x="700" y="706" class="note">Журнал также эпизодически шлёт запросы в Wallet (кросс-дорожка, на схеме не проводится).</text>
+<text x="56" y="900" class="note">Источник для автоответа — тот же Telegram (вебхук с запасного аккаунта).</text>
+<rect x="0" y="948" width="1600" height="52" fill="#0a101c"/>
+<line x1="0" y1="948" x2="1600" y2="948" stroke="#243044" stroke-width="1"/>
+<rect x="28" y="966" width="10" height="10" rx="2" fill="#f59e0b"/><text x="44" y="976" class="leg">Координатор</text>
+<rect x="140.1" y="966" width="10" height="10" rx="2" fill="#3b82f6"/><text x="156.1" y="976" class="leg">Трейдинг</text>
+<rect x="230.89999999999998" y="966" width="10" height="10" rx="2" fill="#06b6d4"/><text x="246.89999999999998" y="976" class="leg">X и публикации</text>
+<rect x="364.29999999999995" y="966" width="10" height="10" rx="2" fill="#14b8a6"/><text x="380.29999999999995" y="976" class="leg">Почта</text>
+<rect x="433.79999999999995" y="966" width="10" height="10" rx="2" fill="#8b5cf6"/><text x="449.79999999999995" y="976" class="leg">Код</text>
+<rect x="489.09999999999997" y="966" width="10" height="10" rx="2" fill="#ec4899"/><text x="505.09999999999997" y="976" class="leg">Помощники</text>
+<rect x="587.0" y="966" width="10" height="10" rx="2" fill="#64748b"/><text x="603.0" y="976" class="leg">Сервис</text>
+<rect x="663.6" y="966" width="10" height="10" rx="2" fill="#22c55e"/><text x="679.6" y="976" class="leg">Компьютеры</text>
+
+  <line x1="1188" y1="971" x2="1224" y2="971" stroke="#93c5fd" stroke-width="2.2"/>
+  <circle cx="1200" cy="971" r="2.2" fill="#fff"/>
+  <circle cx="1214" cy="971" r="2.2" fill="#fff"/>
+  <text x="1230" y="976" class="leg">идёт поток</text>
+  <line x1="1338" y1="971" x2="1374" y2="971" stroke="#64748b" stroke-width="2" stroke-dasharray="4 4"/>
+  <text x="1380" y="976" class="leg">на паузе</text>
+  <line x1="1468" y1="971" x2="1504" y2="971" stroke="#64748b" stroke-width="2" opacity="0.55"/>
+  <text x="1510" y="976" class="leg">эпизодически</text>
+
+</svg>
+</body>
+</html>

@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import { Lock, Search } from 'lucide-react';
 import { data, sectionMenuCount } from '../lib/data';
 import { resolveIcon } from '../lib/icons';
@@ -16,6 +16,7 @@ const routes: Record<string, string> = {
 
 export function Sidebar() {
   const { showSensitive, setShowSensitive, setPaletteOpen } = useApp();
+  const location = useLocation();
   const [notesOpen, setNotesOpen] = useState(false);
 
   return (
@@ -49,7 +50,7 @@ export function Sidebar() {
         {data.sections.map((s) => (
           <li key={s.id} className="nav-item">
             <NavLink
-              to={routes[s.id]}
+              to={{ pathname: routes[s.id], search: location.search }}
               className={({ isActive }) =>
                 `nav-link${isActive ? ' active' : ''}`
               }

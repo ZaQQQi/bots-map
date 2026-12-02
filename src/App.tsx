@@ -9,6 +9,7 @@ import { TourBar } from './components/TourBar';
 import { CommandPalette } from './components/CommandPalette';
 import { RoutinesView } from './components/RoutinesView';
 import { getSection, routeToSection } from './lib/data';
+import { GraphLayoutProvider } from './context/GraphLayoutContext';
 
 function SectionPage() {
   const { sectionId = 'all' } = useParams();
@@ -65,14 +66,16 @@ export default function App() {
   return (
     <AppProvider>
       <HashRouter>
-        <div className="app-shell">
-          <Sidebar />
-          <main className="main-area">
-            <AppRoutes />
-          </main>
-        </div>
-        <TourBar />
-        <CommandPalette />
+        <GraphLayoutProvider>
+          <div className="app-shell">
+            <Sidebar />
+            <main className="main-area">
+              <AppRoutes />
+            </main>
+          </div>
+          <TourBar />
+          <CommandPalette />
+        </GraphLayoutProvider>
       </HashRouter>
     </AppProvider>
   );

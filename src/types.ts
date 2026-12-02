@@ -42,6 +42,8 @@ export interface BotNodeData {
   does?: string[];
   routines: string[];
   fields: Field[];
+  /** Подсказка для схемы «Дорожки» */
+  lane?: string;
 }
 
 export interface EdgeData {
@@ -51,6 +53,36 @@ export interface EdgeData {
   label: string;
   kind: EdgeKind;
   status: EdgeStatus;
+  /** Подсказка для схемы «Метро» */
+  line?: string;
+}
+
+export interface LayoutLaneScheme {
+  id: string;
+  label: string;
+  colorCategory: string;
+  nodeIds?: string[];
+}
+
+export interface MetroLineScheme {
+  id: string;
+  label: string;
+  colorCategory: string;
+  edgeIds?: string[];
+  nodeIds?: string[];
+}
+
+export interface LayoutClusterScheme {
+  id: string;
+  label: string;
+  colorCategory: string;
+  nodeIds?: string[];
+}
+
+export interface LayoutSchemes {
+  lanes?: LayoutLaneScheme[];
+  metroLines?: MetroLineScheme[];
+  clusters?: LayoutClusterScheme[];
 }
 
 export interface RoutineWindow {
@@ -108,6 +140,7 @@ export interface BotsData {
   stateLabels: Record<NodeState, string>;
   routineStatusLabels: Record<RoutineStatus, string>;
   edgeKinds: Record<EdgeKind, string>;
+  layoutSchemes?: LayoutSchemes;
   sections: Section[];
   nodes: BotNodeData[];
   edges: EdgeData[];

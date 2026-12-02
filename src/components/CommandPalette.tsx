@@ -76,7 +76,7 @@ export function CommandPalette() {
     setPaletteOpen(false);
     if (item.kind === 'routine') {
       setHighlightRoutineId(item.id);
-      navigate('/routines');
+      navigate({ pathname: '/routines', search: location.search });
       return;
     }
     const currentSection = routeToSection(location.pathname.replace(/^\//, ''));
@@ -84,7 +84,10 @@ export function CommandPalette() {
     const pick =
       sections.find((s) => s.id === currentSection) ?? sections[0];
     if (pick) {
-      navigate(sectionRoute(pick.id));
+      navigate({
+        pathname: sectionRoute(pick.id),
+        search: location.search,
+      });
       setSelectedNodeId(item.id);
       bumpGraphKey();
     }

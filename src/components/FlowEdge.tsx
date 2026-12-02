@@ -2,6 +2,7 @@ import {
   BaseEdge,
   EdgeLabelRenderer,
   getBezierPath,
+  getSmoothStepPath,
   type EdgeProps,
 } from '@xyflow/react';
 import { getCategory, getNode } from '../lib/data';
@@ -14,6 +15,9 @@ export interface FlowEdgeData {
   showLabel: boolean;
   hubBoost: boolean;
   fastDots: boolean;
+  pathStyle?: 'bezier' | 'smoothstep';
+  strokeWidthOverride?: number;
+  lineColor?: string;
 }
 
 export function FlowEdge({
@@ -31,22 +35,35 @@ export function FlowEdge({
   const edge = d.edge;
   const sourceNode = getNode(edge.source);
   const cat = sourceNode ? getCategory(sourceNode.category) : undefined;
-  const baseColor = cat?.color ?? '#64748b';
+  const baseColor = d.lineColor ?? cat?.color ?? '#64748b';
 
-  const [edgePath, labelX, labelY] = getBezierPath({
-    sourceX,
-    sourceY,
-    targetX,
-    targetY,
-    sourcePosition,
-    targetPosition,
-  });
+  const pathStyle = d.pathStyle ?? 'bezier';
+  const [edgePath, labelX, labelY] =
+    pathStyle === 'smoothstep'
+      ? getSmoothStepPath({
+          sourceX,
+          sourceY,
+          targetX,
+          targetY,
+          sourcePosition,
+          targetPosition,
+          borderRadius: 12,
+        })
+      : getBezierPath({
+          sourceX,
+          sourceY,
+          targetX,
+          targetY,
+          sourcePosition,
+          targetPosition,
+        });
 
   const isHub = edge.kind === 'hub';
   const opacity = d.dimmed && !d.highlighted ? 0.25 : isHub && !d.hubBoost && !d.highlighted ? 0.35 : 1;
 
   let stroke = baseColor;
-  let strokeWidth = d.highlighted ? 2.5 : 1.5;
+  let strokeWidth = d.strokeWidthOverride ?? (d.highlighted ? 2.5 : 1.5);
+  if (d.highlighted) strokeWidth = Math.max(strokeWidth, 2.5);
   let strokeDasharray: string | undefined;
   let showDots = edge.status === 'active' || edge.status === 'idle';
   let dotCount = edge.status === 'active' ? 3 : 1;

@@ -11,6 +11,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import { BotNode } from './BotNode';
 import { FlowEdge } from './FlowEdge';
+import { GroupLabelNode } from './GroupLabelNode';
 import {
   edgesForSection,
   getCategory,
@@ -19,19 +20,24 @@ import {
   getTour,
 } from '../lib/data';
 import { useApp } from '../context/AppContext';
+import { useGraphLayout } from '../context/GraphLayoutContext';
+import { computeGraphLayout } from '../lib/layouts/compute';
 import type { Section } from '../types';
+import { data } from '../lib/data';
 
-const nodeTypes = { botNode: BotNode };
+const nodeTypes = { botNode: BotNode, layoutGroup: GroupLabelNode };
 const edgeTypes = { flowEdge: FlowEdge };
 
 function FitOnSection({
   sectionId,
   tourActive,
   stepNodeIds,
+  layoutKey,
 }: {
   sectionId: string;
   tourActive: boolean;
   stepNodeIds: string[];
+  layoutKey: string;
 }) {
   const { fitView } = useReactFlow();
 
@@ -48,42 +54,75 @@ function FitOnSection({
       }
     }, 50);
     return () => clearTimeout(t);
-  }, [sectionId, fitView, tourActive, stepNodeIds.join(',')]);
+  }, [sectionId, layoutKey, fitView, tourActive, stepNodeIds.join(',')]);
 
   return null;
 }
 
 export function GraphView({ sectionId }: { sectionId: string }) {
   const section = getSection(sectionId) as Section;
-  const {
-    selectedNodeId,
-    setSelectedNodeId,
-    tour,
-    graphKey,
-  } = useApp();
+  const { selectedNodeId, setSelectedNodeId, tour, graphKey } = useApp();
+  const { graphLayout } = useGraphLayout();
   const [hoverEdge, setHoverEdge] = useState<string | null>(null);
+
+  const layoutResult = useMemo(
+    () => computeGraphLayout(section, graphLayout),
+    [section, graphLayout],
+  );
+
+  const showHubEdges = graphLayout === 'current';
 
   const tourDef = tour ? getTour(tour.tourId) : undefined;
   const step = tourDef?.steps[tour?.stepIndex ?? 0];
-  const stepNodeSet = useMemo(
-    () => new Set(step?.nodeIds ?? []),
-    [step],
-  );
-  const stepEdgeSet = useMemo(
-    () => new Set(step?.edgeIds ?? []),
-    [step],
-  );
   const tourActive = !!tour;
 
+  const stepNodeSet = useMemo(() => {
+    const nodes = new Set(step?.nodeIds ?? []);
+    if (!showHubEdges && step?.edgeIds) {
+      for (const eid of step.edgeIds) {
+        const edge = data.edges.find((e) => e.id === eid);
+        if (edge?.kind === 'hub') {
+          nodes.add(edge.source);
+          nodes.add(edge.target);
+        }
+      }
+    }
+    return nodes;
+  }, [step, showHubEdges]);
+
+  const stepEdgeSet = useMemo(
+    () => new Set(showHubEdges ? step?.edgeIds ?? [] : []),
+    [step, showHubEdges],
+  );
+
+  const groupNodes: Node[] = useMemo(
+    () =>
+      layoutResult.groups.map((g) => ({
+        id: g.id,
+        type: 'layoutGroup',
+        position: { x: g.x, y: g.y },
+        data: {
+          label: g.label,
+          width: g.width,
+          height: g.height,
+          color: g.color,
+        },
+        draggable: false,
+        selectable: false,
+        connectable: false,
+        zIndex: -2,
+      })),
+    [layoutResult.groups],
+  );
+
   const nodes: Node[] = useMemo(() => {
-    return section.nodeIds.map((id) => {
+    const content = section.nodeIds.map((id) => {
       const node = getNode(id)!;
-      const pos = section.layout[id] ?? { x: 0, y: 0 };
+      const pos = layoutResult.positions[id] ??
+        section.layout[id] ?? { x: 0, y: 0 };
       const cat = getCategory(node.category);
-      const highlighted =
-        tourActive && stepNodeSet.has(id);
-      const dimmed =
-        tourActive && !stepNodeSet.has(id);
+      const highlighted = tourActive && stepNodeSet.has(id);
+      const dimmed = tourActive && !stepNodeSet.has(id);
       return {
         id,
         type: 'botNode',
@@ -94,23 +133,33 @@ export function GraphView({ sectionId }: { sectionId: string }) {
           dimmed,
           highlighted,
           categoryColor: cat?.color ?? '#64748b',
+          isTransfer: layoutResult.transferNodes.has(id),
         },
         selectable: true,
         draggable: false,
         connectable: false,
+        zIndex: 1,
       };
     });
+    return [...groupNodes, ...content];
   }, [
     section,
+    layoutResult,
     selectedNodeId,
     tourActive,
     stepNodeSet,
+    groupNodes,
   ]);
 
   const edges: Edge[] = useMemo(() => {
-    return edgesForSection(section).map((e) => {
+    const all = edgesForSection(section);
+    const visible = showHubEdges
+      ? all
+      : all.filter((e) => e.kind !== 'hub');
+    return visible.map((e) => {
+      const meta = layoutResult.edgeMeta[e.id] ?? {};
       const highlighted = tourActive && stepEdgeSet.has(e.id);
-      const dimmed = tourActive && !stepEdgeSet.has(e.id);
+      const dimmed = tourActive && !highlighted;
       const hubBoost =
         selectedNodeId === 'nachalnika' || stepNodeSet.has('nachalnika');
       return {
@@ -118,6 +167,7 @@ export function GraphView({ sectionId }: { sectionId: string }) {
         source: e.source,
         target: e.target,
         type: 'flowEdge',
+        zIndex: meta.strokeWidth && meta.strokeWidth > 2 ? 0 : -1,
         data: {
           edge: e,
           dimmed,
@@ -125,13 +175,27 @@ export function GraphView({ sectionId }: { sectionId: string }) {
           showLabel: hoverEdge === e.id,
           hubBoost,
           fastDots: highlighted,
+          pathStyle: meta.pathStyle,
+          strokeWidthOverride: meta.strokeWidth,
+          lineColor: meta.lineColor,
         },
       };
     });
-  }, [section, tourActive, stepEdgeSet, hoverEdge, selectedNodeId]);
+  }, [
+    section,
+    showHubEdges,
+    layoutResult.edgeMeta,
+    tourActive,
+    stepEdgeSet,
+    step,
+    hoverEdge,
+    selectedNodeId,
+    stepNodeSet,
+  ]);
 
   const onNodeClick = useCallback(
     (_: React.MouseEvent, node: Node) => {
+      if (node.type === 'layoutGroup') return;
       setSelectedNodeId(node.id);
     },
     [setSelectedNodeId],
@@ -145,10 +209,12 @@ export function GraphView({ sectionId }: { sectionId: string }) {
     setHoverEdge(null);
   }, []);
 
+  const layoutKey = `${graphLayout}-${graphKey}`;
+
   return (
     <div className="graph-wrap">
       <ReactFlow
-        key={`${sectionId}-${graphKey}`}
+        key={`${sectionId}-${layoutKey}`}
         nodes={nodes}
         edges={edges}
         nodeTypes={nodeTypes}
@@ -160,7 +226,7 @@ export function GraphView({ sectionId }: { sectionId: string }) {
         onEdgeMouseEnter={onEdgeMouseEnter}
         onEdgeMouseLeave={onEdgeMouseLeave}
         fitView
-        minZoom={0.2}
+        minZoom={0.15}
         maxZoom={1.5}
         proOptions={{ hideAttribution: true }}
       >
@@ -168,6 +234,7 @@ export function GraphView({ sectionId }: { sectionId: string }) {
         <Controls showInteractive={false} />
         <MiniMap
           nodeColor={(n) => {
+            if (n.type === 'layoutGroup') return '#1e293b';
             const node = getNode(n.id);
             const cat = node ? getCategory(node.category) : undefined;
             return cat?.color ?? '#64748b';
@@ -177,7 +244,8 @@ export function GraphView({ sectionId }: { sectionId: string }) {
         <FitOnSection
           sectionId={sectionId}
           tourActive={tourActive}
-          stepNodeIds={step?.nodeIds ?? []}
+          stepNodeIds={[...stepNodeSet]}
+          layoutKey={layoutKey}
         />
       </ReactFlow>
     </div>
