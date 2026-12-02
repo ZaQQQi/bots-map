@@ -8,6 +8,8 @@ import { DetailPanel } from './components/DetailPanel';
 import { TourBar } from './components/TourBar';
 import { CommandPalette } from './components/CommandPalette';
 import { RoutinesView } from './components/RoutinesView';
+import { ReportsView } from './components/ReportsView';
+import { NotesView } from './components/NotesView';
 import { getSection, routeToSection } from './lib/data';
 import { GraphLayoutProvider } from './context/GraphLayoutContext';
 
@@ -57,6 +59,9 @@ function AppRoutes() {
   return (
     <Routes>
       <Route path="/" element={<Navigate to="/all" replace />} />
+      <Route path="/reports" element={<ReportsView />} />
+      <Route path="/reports/:reportId" element={<ReportsView />} />
+      <Route path="/notes" element={<NotesView />} />
       <Route path="/:sectionId" element={<SectionPage />} />
     </Routes>
   );

@@ -8,6 +8,8 @@ import {
 } from './CounterListDialog';
 import { LayoutSwitcher, layoutLegendHint } from './LayoutSwitcher';
 import { useGraphLayout } from '../context/GraphLayoutContext';
+import { OpenNotesCounter } from './OpenNotesCounter';
+import { UpdatedAt } from './UpdatedAt';
 
 export function SectionHeader({ sectionId }: { sectionId: string }) {
   const section = getSection(sectionId);
@@ -42,7 +44,10 @@ export function SectionHeader({ sectionId }: { sectionId: string }) {
 
   return (
     <header className="section-header">
-      <h2>{section.title}</h2>
+      <div className="section-header__top">
+        <h2>{section.title}</h2>
+        <UpdatedAt />
+      </div>
       <p className="desc">{section.description}</p>
       <div className="counters">
         <button
@@ -109,6 +114,7 @@ export function SectionHeader({ sectionId }: { sectionId: string }) {
             </button>
           )}
         </div>
+        <OpenNotesCounter />
       </div>
       {section.tour && (
         <button

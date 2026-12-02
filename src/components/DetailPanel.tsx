@@ -1,4 +1,5 @@
 import { Lock, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import {
   data,
   getCategory,
@@ -9,6 +10,12 @@ import {
 } from '../lib/data';
 import { useApp } from '../context/AppContext';
 import { NodeAvatar } from './NodeAvatar';
+import {
+  NOTE_SEVERITY_LABELS,
+  NOTE_TYPE_LABELS,
+  isOpenNote,
+  notesForBot,
+} from '../lib/journal';
 
 function formatField(
   value: string,
@@ -23,6 +30,43 @@ function formatField(
     );
   }
   return value;
+}
+
+function BotNotes({ botId }: { botId: string }) {
+  const all = notesForBot(botId);
+  const open = all.filter(isOpenNote);
+  return (
+    <div className="detail-section">
+      <h4>Замечания{open.length > 0 ? ` (${open.length})` : ''}</h4>
+      {open.length === 0 ? (
+        <p className="muted">Открытых замечаний нет.</p>
+      ) : (
+        <ul className="edge-list detail-notes">
+          {open.map((n) => (
+            <li key={n.id}>
+              <Link to={`/notes?id=${n.id}`}>{n.title}</Link>
+              <div className="detail-notes__meta">
+                <span className={`tag tag--type-${n.type}`}>
+                  {NOTE_TYPE_LABELS[n.type]}
+                </span>
+                <span className={`tag tag--sev-${n.severity}`}>
+                  {NOTE_SEVERITY_LABELS[n.severity].toLowerCase()}
+                </span>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {all.length > 0 && (
+        <Link
+          className="detail-notes__all"
+          to={`/notes?bot=${botId}&status=all`}
+        >
+          Все замечания бота ({all.length}) →
+        </Link>
+      )}
+    </div>
+  );
 }
 
 export function DetailPanel() {
@@ -104,6 +148,7 @@ export function DetailPanel() {
           </ul>
         </div>
       )}
+      {node.type === 'bot' && <BotNotes botId={node.id} />}
       {node.fields.length > 0 && (
         <div className="detail-section">
           <h4>Поля</h4>

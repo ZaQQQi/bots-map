@@ -1,9 +1,11 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { Lock, Search } from 'lucide-react';
+import { ClipboardList, FileText, Lock, Search } from 'lucide-react';
 import { data, sectionMenuCount } from '../lib/data';
 import { resolveIcon } from '../lib/icons';
 import { useApp } from '../context/AppContext';
 import { useState } from 'react';
+import { formatDateRu } from '../lib/dates';
+import { openNotesCount } from '../lib/journal';
 
 const routes: Record<string, string> = {
   all: '/all',
@@ -17,6 +19,8 @@ const routes: Record<string, string> = {
 export function Sidebar() {
   const { showSensitive, setShowSensitive, setPaletteOpen } = useApp();
   const location = useLocation();
+  const layoutParam = new URLSearchParams(location.search).get('layout');
+  const graphSearch = layoutParam ? `?layout=${layoutParam}` : '';
   const [notesOpen, setNotesOpen] = useState(false);
 
   return (
@@ -50,7 +54,7 @@ export function Sidebar() {
         {data.sections.map((s) => (
           <li key={s.id} className="nav-item">
             <NavLink
-              to={{ pathname: routes[s.id], search: location.search }}
+              to={{ pathname: routes[s.id], search: graphSearch }}
               className={({ isActive }) =>
                 `nav-link${isActive ? ' active' : ''}`
               }
@@ -61,10 +65,30 @@ export function Sidebar() {
             </NavLink>
           </li>
         ))}
+        <li className="nav-divider" aria-hidden />
+        <li className="nav-item">
+          <NavLink
+            to="/reports"
+            className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
+          >
+            <FileText size={18} />
+            <span>Отчёты</span>
+          </NavLink>
+        </li>
+        <li className="nav-item">
+          <NavLink
+            to="/notes"
+            className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
+          >
+            <ClipboardList size={18} />
+            <span>Замечания</span>
+            <span className="nav-link__count">{openNotesCount()}</span>
+          </NavLink>
+        </li>
       </ul>
       <div className="sidebar__footer">
         <button type="button" onClick={() => setNotesOpen(true)}>
-          Данные от {data.meta.generatedAt}
+          Обновлено: {formatDateRu(data.meta.updatedAt)}
         </button>
       </div>
       {notesOpen && (

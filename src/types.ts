@@ -17,6 +17,8 @@ export interface Meta {
   subtitle: string;
   owner: string;
   generatedAt: string;
+  /** Дата последнего обновления данных, YYYY-MM-DD */
+  updatedAt: string;
   updatedBy: string;
   howToUpdate: string;
   notes: string[];
@@ -158,4 +160,102 @@ export interface SectionCounters {
   routinesActive: number;
   routinesPaused: number;
   routinesUnknown: number;
+}
+
+/* ===== Журнал обновлений: отчёты и замечания ===== */
+
+export type NoteType = 'error' | 'suggestion' | 'improvement' | 'risk';
+export type NoteSeverity = 'low' | 'medium' | 'high';
+export type NoteStatus = 'new' | 'in_progress' | 'resolved' | 'rejected';
+
+export interface Note {
+  /** n-001, n-002 ... */
+  id: string;
+  /** Дата, когда замечание записано (YYYY-MM-DD) */
+  date: string;
+  /** Бот, к которому относится; null — замечание общее */
+  botId: string | null;
+  /** Рутина, к которой относится (необязательно); если задана, botId = её бот */
+  routineId: string | null;
+  type: NoteType;
+  severity: NoteSeverity;
+  status: NoteStatus;
+  title: string;
+  text: string;
+  /** Дата решения или отклонения; null, пока замечание открыто */
+  resolvedAt: string | null;
+}
+
+export interface NotesFile {
+  notes: Note[];
+}
+
+export type ReportKind = 'initial' | 'weekly';
+
+export type ReportChangeType =
+  | 'bot_added'
+  | 'bot_removed'
+  | 'bot_state'
+  | 'routine_added'
+  | 'routine_removed'
+  | 'routine_paused'
+  | 'routine_resumed'
+  | 'schedule_changed'
+  | 'link_changed'
+  | 'other';
+
+export interface ReportChange {
+  type: ReportChangeType;
+  botId?: string | null;
+  routineId?: string | null;
+  /** Короткий заголовок: что именно изменилось */
+  title: string;
+  /** Подробность одной-двумя фразами */
+  text: string;
+}
+
+export interface ReportTotals {
+  bots: number;
+  botsActive: number;
+  botsIdle: number;
+  botsDormant: number;
+  routinesActive: number;
+  routinesPaused: number;
+  routinesUnknown: number;
+  /** Замечаний в статусах «новое» и «в работе» на дату отчёта */
+  notesOpen: number;
+}
+
+export interface ReportSpendItem {
+  botId?: string | null;
+  label: string;
+  /** Доля расхода, 0–100 */
+  percent: number;
+}
+
+export interface ReportSpend {
+  periodLabel: string;
+  items: ReportSpendItem[];
+  note: string;
+}
+
+export interface Report {
+  /** Совпадает с date */
+  id: string;
+  date: string;
+  kind: ReportKind;
+  periodFrom: string;
+  periodTo: string;
+  title: string;
+  summary: string;
+  totals: ReportTotals;
+  highlights: string[];
+  changes: ReportChange[];
+  spend: ReportSpend | null;
+  notesOpened: string[];
+  notesResolved: string[];
+}
+
+export interface ReportsFile {
+  reports: Report[];
 }

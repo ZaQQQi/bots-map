@@ -1033,7 +1033,7 @@ body {
   background: var(--surface) !important;
   border-color: var(--border) !important;
   fill: var(--text) !important;
-}/* ===== Схемы: компактные карточки, станции метро, группы ===== */
+}/* ===== РЎС…РµРјС‹: РєРѕРјРїР°РєС‚РЅС‹Рµ РєР°СЂС‚РѕС‡РєРё, СЃС‚Р°РЅС†РёРё РјРµС‚СЂРѕ, РіСЂСѓРїРїС‹ ===== */
 .layout-group-node {
   border-style: solid;
   border-width: 1px;
@@ -1152,7 +1152,7 @@ body {
   text-shadow: 0 0 4px #0b1020;
   line-height: 1.2;
 }
-/* ===== Аватарки ботов (как в сайдбаре Grok): круглые ===== */
+/* ===== РђРІР°С‚Р°СЂРєРё Р±РѕС‚РѕРІ (РєР°Рє РІ СЃР°Р№РґР±Р°СЂРµ Grok): РєСЂСѓРіР»С‹Рµ ===== */
 .node-avatar {
   display: inline-block;
   flex-shrink: 0;

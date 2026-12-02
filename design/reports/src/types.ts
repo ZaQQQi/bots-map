@@ -1,0 +1,261 @@
+export type NodeState = 'active' | 'idle' | 'dormant';
+export type NodeType = 'bot' | 'service';
+export type EdgeKind = 'data' | 'task' | 'notify' | 'code' | 'infra' | 'hub';
+export type EdgeStatus = 'active' | 'idle' | 'paused';
+export type RoutineStatus = 'active' | 'paused' | 'unknown';
+export type RoutineTrigger = 'cron' | 'webhook' | 'webhook+cron' | 'email';
+export type SectionKind = 'graph' | 'routines';
+
+export interface Category {
+  id: string;
+  label: string;
+  color: string;
+}
+
+export interface Meta {
+  title: string;
+  subtitle: string;
+  owner: string;
+  generatedAt: string;
+  /** Дата последнего обновления данных, YYYY-MM-DD */
+  updatedAt: string;
+  updatedBy: string;
+  howToUpdate: string;
+  notes: string[];
+}
+
+export interface Field {
+  label: string;
+  value: string;
+  sensitive: boolean;
+}
+
+export interface BotNodeData {
+  id: string;
+  type: NodeType;
+  category: string;
+  title: string;
+  subtitle: string;
+  icon: string;
+  /** Имя файла в src/assets/avatars/; если нет — рисуем icon. Только у ботов. */
+  avatar?: string;
+  state: NodeState;
+  lastActivity?: string;
+  lastActivityNote?: string;
+  role: string;
+  does?: string[];
+  routines: string[];
+  fields: Field[];
+  /** Подсказка для схемы «Дорожки» */
+  lane?: string;
+}
+
+export interface EdgeData {
+  id: string;
+  source: string;
+  target: string;
+  label: string;
+  kind: EdgeKind;
+  status: EdgeStatus;
+  /** Подсказка для схемы «Метро» */
+  line?: string;
+}
+
+export interface LayoutLaneScheme {
+  id: string;
+  label: string;
+  colorCategory: string;
+  nodeIds?: string[];
+}
+
+export interface MetroLineScheme {
+  id: string;
+  label: string;
+  colorCategory: string;
+  edgeIds?: string[];
+  nodeIds?: string[];
+}
+
+export interface LayoutClusterScheme {
+  id: string;
+  label: string;
+  colorCategory: string;
+  nodeIds?: string[];
+}
+
+export interface LayoutSchemes {
+  lanes?: LayoutLaneScheme[];
+  metroLines?: MetroLineScheme[];
+  clusters?: LayoutClusterScheme[];
+}
+
+export interface RoutineWindow {
+  from: string;
+  to: string;
+  count: number;
+}
+
+export interface Routine {
+  id: string;
+  botId: string;
+  title: string;
+  trigger: RoutineTrigger;
+  cron: string | null;
+  schedule: string;
+  times: string[];
+  window: RoutineWindow | null;
+  status: RoutineStatus;
+  pausedSince: string | null;
+  lastRun: string | null;
+  /** С какой даты рутина работает / включена (необязательно) */
+  since?: string | null;
+  /** Ожидаемый следующий запуск (необязательно) */
+  nextRun?: string | null;
+  note: string;
+  fields: Field[];
+}
+
+export interface Section {
+  id: string;
+  title: string;
+  icon: string;
+  kind: SectionKind;
+  tour: string | null;
+  description: string;
+  nodeIds: string[];
+  layout: Record<string, { x: number; y: number }>;
+}
+
+export interface TourStep {
+  nodeIds: string[];
+  edgeIds: string[];
+  caption: string;
+}
+
+export interface Tour {
+  id: string;
+  title: string;
+  steps: TourStep[];
+}
+
+export interface BotsData {
+  meta: Meta;
+  categories: Category[];
+  stateLabels: Record<NodeState, string>;
+  routineStatusLabels: Record<RoutineStatus, string>;
+  edgeKinds: Record<EdgeKind, string>;
+  layoutSchemes?: LayoutSchemes;
+  sections: Section[];
+  nodes: BotNodeData[];
+  edges: EdgeData[];
+  routines: Routine[];
+  tours: Tour[];
+}
+
+export interface SectionCounters {
+  bots: number;
+  botsActive: number;
+  botsIdle: number;
+  botsDormant: number;
+  routinesActive: number;
+  routinesPaused: number;
+  routinesUnknown: number;
+}
+
+/* ===== Журнал обновлений: отчёты и замечания ===== */
+
+export type NoteType = 'error' | 'suggestion' | 'improvement' | 'risk';
+export type NoteSeverity = 'low' | 'medium' | 'high';
+export type NoteStatus = 'new' | 'in_progress' | 'resolved' | 'rejected';
+
+export interface Note {
+  /** n-001, n-002 ... */
+  id: string;
+  /** Дата, когда замечание записано (YYYY-MM-DD) */
+  date: string;
+  /** Бот, к которому относится; null — замечание общее */
+  botId: string | null;
+  /** Рутина, к которой относится (необязательно); если задана, botId = её бот */
+  routineId: string | null;
+  type: NoteType;
+  severity: NoteSeverity;
+  status: NoteStatus;
+  title: string;
+  text: string;
+  /** Дата решения или отклонения; null, пока замечание открыто */
+  resolvedAt: string | null;
+}
+
+export interface NotesFile {
+  notes: Note[];
+}
+
+export type ReportKind = 'initial' | 'weekly';
+
+export type ReportChangeType =
+  | 'bot_added'
+  | 'bot_removed'
+  | 'bot_state'
+  | 'routine_added'
+  | 'routine_removed'
+  | 'routine_paused'
+  | 'routine_resumed'
+  | 'schedule_changed'
+  | 'link_changed'
+  | 'other';
+
+export interface ReportChange {
+  type: ReportChangeType;
+  botId?: string | null;
+  routineId?: string | null;
+  /** Короткий заголовок: что именно изменилось */
+  title: string;
+  /** Подробность одной-двумя фразами */
+  text: string;
+}
+
+export interface ReportTotals {
+  bots: number;
+  botsActive: number;
+  botsIdle: number;
+  botsDormant: number;
+  routinesActive: number;
+  routinesPaused: number;
+  routinesUnknown: number;
+  /** Замечаний в статусах «новое» и «в работе» на дату отчёта */
+  notesOpen: number;
+}
+
+export interface ReportSpendItem {
+  botId?: string | null;
+  label: string;
+  /** Доля расхода, 0–100 */
+  percent: number;
+}
+
+export interface ReportSpend {
+  periodLabel: string;
+  items: ReportSpendItem[];
+  note: string;
+}
+
+export interface Report {
+  /** Совпадает с date */
+  id: string;
+  date: string;
+  kind: ReportKind;
+  periodFrom: string;
+  periodTo: string;
+  title: string;
+  summary: string;
+  totals: ReportTotals;
+  highlights: string[];
+  changes: ReportChange[];
+  spend: ReportSpend | null;
+  notesOpened: string[];
+  notesResolved: string[];
+}
+
+export interface ReportsFile {
+  reports: Report[];
+}
