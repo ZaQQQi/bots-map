@@ -1,0 +1,95 @@
+import { NavLink } from 'react-router-dom';
+import { Lock, Search } from 'lucide-react';
+import { data, sectionMenuCount } from '../lib/data';
+import { resolveIcon } from '../lib/icons';
+import { useApp } from '../context/AppContext';
+import { useState } from 'react';
+
+const routes: Record<string, string> = {
+  all: '/all',
+  trading: '/trading',
+  x: '/x',
+  code: '/code',
+  services: '/services',
+  routines: '/routines',
+};
+
+export function Sidebar() {
+  const { showSensitive, setShowSensitive, setPaletteOpen } = useApp();
+  const [notesOpen, setNotesOpen] = useState(false);
+
+  return (
+    <aside className="sidebar">
+      <div className="sidebar__brand">
+        <h1>{data.meta.title}</h1>
+        <p>{data.meta.subtitle}</p>
+      </div>
+      <button
+        type="button"
+        className="search-trigger"
+        onClick={() => setPaletteOpen(true)}
+      >
+        <Search size={16} />
+        Поиск…
+        <kbd>Ctrl K</kbd>
+      </button>
+      <label className="toggle-sensitive">
+        <input
+          type="checkbox"
+          checked={showSensitive}
+          onChange={(e) => setShowSensitive(e.target.checked)}
+        />
+        <span>
+          Показывать чувствительные данные —{' '}
+          {showSensitive ? 'показаны' : 'скрыты'}
+          {!showSensitive && <Lock size={12} style={{ marginLeft: 4 }} />}
+        </span>
+      </label>
+      <ul className="nav-list">
+        {data.sections.map((s) => (
+          <li key={s.id} className="nav-item">
+            <NavLink
+              to={routes[s.id]}
+              className={({ isActive }) =>
+                `nav-link${isActive ? ' active' : ''}`
+              }
+            >
+              {resolveIcon(s.icon, 18)}
+              <span>{s.title}</span>
+              <span className="nav-link__count">{sectionMenuCount(s)}</span>
+            </NavLink>
+          </li>
+        ))}
+      </ul>
+      <div className="sidebar__footer">
+        <button type="button" onClick={() => setNotesOpen(true)}>
+          Данные от {data.meta.generatedAt}
+        </button>
+      </div>
+      {notesOpen && (
+        <div
+          className="meta-notes-dialog"
+          role="dialog"
+          aria-modal
+          onClick={() => setNotesOpen(false)}
+        >
+          <div
+            className="inner"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <strong>О данных</strong>
+            <p className="meta-notes">{data.meta.howToUpdate}</p>
+            <ul className="meta-notes">
+              {data.meta.notes.map((n, i) => (
+                <li key={i}>{n}</li>
+              ))}
+            </ul>
+            <button type="button" onClick={() => setNotesOpen(false)}>
+              Закрыть
+            </button>
+          </div>
+        </div>
+      )}
+    </aside>
+  );
+}

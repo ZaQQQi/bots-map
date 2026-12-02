@@ -1,0 +1,69 @@
+import { Play } from 'lucide-react';
+import { computeSectionCounters, data, getSection } from '../lib/data';
+import { useApp } from '../context/AppContext';
+
+export function SectionHeader({ sectionId }: { sectionId: string }) {
+  const section = getSection(sectionId);
+  const { startTour } = useApp();
+  if (!section) return null;
+
+  const c = computeSectionCounters(section);
+
+  return (
+    <header className="section-header">
+      <h2>{section.title}</h2>
+      <p className="desc">{section.description}</p>
+      <div className="counters">
+        <div className="counter-card">
+          <div className="value">{c.bots}</div>
+          <div className="label">Ботов</div>
+          <div className="sub">
+            работают {c.botsActive} · простаивают{' '}
+            {c.botsIdle + c.botsDormant}
+          </div>
+        </div>
+        <div className="counter-card">
+          <div className="value">{c.routinesActive}</div>
+          <div className="label">Рутин работает</div>
+        </div>
+        <div className="counter-card">
+          <div className="value">{c.routinesPaused}</div>
+          <div className="label">Рутин на паузе</div>
+          {c.routinesUnknown > 0 && (
+            <div className="sub">ещё {c.routinesUnknown} не проверено</div>
+          )}
+        </div>
+      </div>
+      {section.tour && (
+        <button
+          type="button"
+          className="btn-tour"
+          onClick={() => startTour(section.tour!)}
+        >
+          <Play size={16} />
+          Объяснить схему по шагам
+        </button>
+      )}
+      {section.kind === 'graph' && (
+        <div className="legend-row">
+          <div className="legend-cats">
+            {data.categories.map((cat) => (
+              <span key={cat.id} className="legend-item">
+                <span
+                  className="legend-dot"
+                  style={{ background: cat.color }}
+                />
+                {cat.label}
+              </span>
+            ))}
+          </div>
+          <div className="legend-edges">
+            <span>бегущие точки: работает</span>
+            <span>серый пунктир: на паузе</span>
+            <span>тонкий пунктир: Начальника раздаёт задачи</span>
+          </div>
+        </div>
+      )}
+    </header>
+  );
+}

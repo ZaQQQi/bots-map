@@ -1,0 +1,67 @@
+import { useEffect } from 'react';
+import { HashRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { AppProvider, useApp } from './context/AppContext';
+import { Sidebar } from './components/Sidebar';
+import { SectionHeader } from './components/SectionHeader';
+import { GraphView } from './components/GraphView';
+import { DetailPanel } from './components/DetailPanel';
+import { TourBar } from './components/TourBar';
+import { CommandPalette } from './components/CommandPalette';
+import { RoutinesView } from './components/RoutinesView';
+import { getSection, routeToSection } from './lib/data';
+
+function SectionPage() {
+  const { sectionId = 'all' } = useParams();
+  const sid = routeToSection(sectionId);
+  const section = getSection(sid);
+  const { bumpGraphKey, setSelectedNodeId } = useApp();
+
+  useEffect(() => {
+    bumpGraphKey();
+    setSelectedNodeId(null);
+  }, [sid, bumpGraphKey, setSelectedNodeId]);
+
+  if (!section) return null;
+
+  return (
+    <>
+      <SectionHeader sectionId={sid} />
+      <div className="content-row">
+        <div className={`graph-column fresh`} key={sid}>
+          {section.kind === 'graph' ? (
+            <GraphView sectionId={sid} />
+          ) : (
+            <RoutinesView />
+          )}
+        </div>
+        <DetailPanel />
+      </div>
+    </>
+  );
+}
+
+function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<Navigate to="/all" replace />} />
+      <Route path="/:sectionId" element={<SectionPage />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  return (
+    <AppProvider>
+      <HashRouter>
+        <div className="app-shell">
+          <Sidebar />
+          <main className="main-area">
+            <AppRoutes />
+          </main>
+        </div>
+        <TourBar />
+        <CommandPalette />
+      </HashRouter>
+    </AppProvider>
+  );
+}
