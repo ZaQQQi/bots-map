@@ -26,6 +26,8 @@ export interface Snapshot {
   /** замечания, изменённые несохранёнными нажатиями */
   pendingNoteIds: ReadonlySet<string>;
   undoable: ConfirmAction | null;
+  /** все действия последнего нажатия (массовая отправка — несколько) */
+  undoGroup: ConfirmAction[];
 }
 
 function loadPersisted(): Persisted {
@@ -58,6 +60,7 @@ function savePersisted() {
 }
 
 let undoable: ConfirmAction | null = null;
+let undoGroup: ConfirmAction[] = [];
 const listeners = new Set<() => void>();
 let snapshot: Snapshot = buildSnapshot();
 
@@ -67,6 +70,7 @@ function buildSnapshot(): Snapshot {
     actions: persisted.actions,
     pendingNoteIds: new Set(res.applied.map((x) => x.noteId)),
     undoable,
+    undoGroup,
   };
 }
 
@@ -110,7 +114,9 @@ function newId(): string {
 }
 
 /** Нажатие кнопки (только десктоп). */
-export function addAction(kind: 'confirm' | 'return', noteId: string, comment?: string): ConfirmAction {
+export type ActionKind = ConfirmAction['action'];
+
+export function addAction(kind: ActionKind, noteId: string, comment?: string): ConfirmAction {
   const { at, date } = nowStamp();
   const action: ConfirmAction = {
     id: newId(),
@@ -119,15 +125,45 @@ export function addAction(kind: 'confirm' | 'return', noteId: string, comment?: 
     at,
     date,
     ...(kind === 'return' ? { comment: (comment ?? '').trim() } : {}),
+    ...(kind === 'send' && (comment ?? '').trim() ? { comment: (comment ?? '').trim() } : {}),
   };
   undoable = action;
+  undoGroup = [action];
   setActions([...persisted.actions, action]);
   return action;
+}
+
+/** Массовая отправка на исправление: по одному действию send на каждое замечание, одно время. */
+export function addSendActions(noteIds: string[], comment?: string): ConfirmAction[] {
+  const { at, date } = nowStamp();
+  const c = (comment ?? '').trim();
+  const created: ConfirmAction[] = noteIds.map((noteId) => ({
+    id: newId(),
+    noteId,
+    action: 'send',
+    at,
+    date,
+    ...(c ? { comment: c } : {}),
+  }));
+  if (created.length === 0) return created;
+  undoable = created[created.length - 1];
+  undoGroup = created;
+  setActions([...persisted.actions, ...created]);
+  return created;
+}
+
+/** Отменить все действия последнего нажатия (для массовой отправки — все сразу). */
+export function undoGroupActions(): void {
+  const ids = new Set(undoGroup.map((a) => a.id));
+  undoable = null;
+  undoGroup = [];
+  setActions(persisted.actions.filter((a) => !ids.has(a.id)));
 }
 
 export function dismissUndo(): void {
   if (undoable) {
     undoable = null;
+    undoGroup = [];
     emit();
   }
 }
@@ -135,12 +171,14 @@ export function dismissUndo(): void {
 /** Отменить нажатие, пока оно не сохранено в git. */
 export function undoAction(id: string): void {
   undoable = null;
+  undoGroup = [];
   setActions(persisted.actions.filter((a) => a.id !== id));
 }
 
 /** Отбросить все несохранённые нажатия. */
 export function discardAll(): void {
   undoable = null;
+  undoGroup = [];
   setActions([]);
 }
 
@@ -148,6 +186,7 @@ export function discardAll(): void {
 export function reconcileWithData(): void {
   const keep = applicable(persisted.actions);
   undoable = null;
+  undoGroup = [];
   setActions(keep);
 }
 
@@ -163,4 +202,25 @@ export function useNotes(): EffectiveNotes {
     const res = applyActions(baseNotes, snap.actions);
     return { notes: res.notes, pendingNoteIds: snap.pendingNoteIds, snapshot: snap };
   }, [snap]);
+}
+
+/** Есть ли у замечания несохранённое нажатие «Отправить на исправление». */
+export function hasPendingSend(noteId: string): boolean {
+  return persisted.actions.some((a) => a.noteId === noteId && a.action === 'send');
+}
+
+/**
+ * «Отменить отправку» на карточке (статус sent, dispatchedAt нет).
+ * Если отправка ещё не сохранена в git — просто убираем несохранённые send этого замечания
+ * (статус вернётся к тому, что в notes.json). Если отправка уже в notes.json — добавляем
+ * несохранённое действие unsend (вернёт «Новое» при «Сохранить в git»).
+ */
+export function cancelSend(noteId: string): void {
+  if (hasPendingSend(noteId)) {
+    undoable = null;
+    undoGroup = [];
+    setActions(persisted.actions.filter((a) => !(a.noteId === noteId && a.action === 'send')));
+    return;
+  }
+  addAction('unsend', noteId);
 }

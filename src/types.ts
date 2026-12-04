@@ -39,6 +39,8 @@ export interface BotNodeData {
   icon: string;
   /** Имя файла в src/assets/avatars/; если нет — рисуем icon. Только у ботов. */
   avatar?: string;
+  /** id агента (бота) — адресат для рутины «Отправить на исправление». Только у ботов. */
+  agentId?: string;
   state: NodeState;
   lastActivity?: string;
   lastActivityNote?: string;
@@ -168,7 +170,7 @@ export type NoteType = 'error' | 'suggestion' | 'improvement' | 'risk';
 export type NoteSeverity = 'low' | 'medium' | 'high';
 /** new — новое, in_progress — в работе, fixed — исправлено (ждёт подтверждения Di),
  *  confirmed — подтверждено Di (лежит в «Архиве замечаний»), rejected — отклонено */
-export type NoteStatus = 'new' | 'in_progress' | 'fixed' | 'confirmed' | 'rejected';
+export type NoteStatus = 'new' | 'sent' | 'in_progress' | 'fixed' | 'confirmed' | 'rejected';
 
 export interface NoteReturn {
   /** Дата возврата в работу, YYYY-MM-DD */
@@ -203,6 +205,12 @@ export interface Note {
   returns?: NoteReturn[];
   /** id применённых действий подтверждения (служебное поле, не править руками) */
   appliedActions?: string[];
+  /** Когда Di отправил на исправление (ISO-время с поясом). Ставит десктоп-приложение */
+  sentAt?: string | null;
+  /** Когда рутина передачи отправила замечание боту (ISO-время). Ставит только эта рутина */
+  dispatchedAt?: string | null;
+  /** Комментарий Di к отправке на исправление (необязательно) */
+  fixRequest?: string;
 }
 
 export interface NotesFile {

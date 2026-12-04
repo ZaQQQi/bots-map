@@ -1,16 +1,17 @@
-import { Check, RotateCcw } from 'lucide-react';
+import { Check, RotateCcw, Send, Undo2 } from 'lucide-react';
 import { forwardRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
-import { addAction } from '../lib/confirmations';
+import { addAction, cancelSend } from '../lib/confirmations';
 import { isDesktop } from '../lib/desktop';
 import { getNode, getRoutine } from '../lib/data';
-import { formatDateRu } from '../lib/dates';
+import { formatDateRu, formatDateTimeRu } from '../lib/dates';
 import {
   NOTE_SEVERITY_LABELS,
   NOTE_STATUS_LABELS,
   NOTE_TYPE_LABELS,
   isOpenNote,
+  noteRecipientId,
   reportForNote,
 } from '../lib/journal';
 import type { Note } from '../types';
@@ -25,6 +26,8 @@ export const NoteCard = forwardRef<
   const { setPendingSelectNodeId, setHighlightRoutineId } = useApp();
   const [returning, setReturning] = useState(false);
   const [comment, setComment] = useState('');
+  const [sending, setSending] = useState(false);
+  const [sendComment, setSendComment] = useState('');
   const bot = n.botId ? getNode(n.botId) : undefined;
   const routine = n.routineId ? getRoutine(n.routineId) : undefined;
   const rep = reportForNote(n.id);
@@ -50,6 +53,15 @@ export const NoteCard = forwardRef<
   const desktop = isDesktop();
   const canConfirm = desktop && n.status === 'fixed';
   const canReturn = desktop && (n.status === 'fixed' || n.status === 'confirmed');
+  const canSend = desktop && (n.status === 'new' || n.status === 'in_progress');
+  const canCancelSend = desktop && n.status === 'sent' && !n.dispatchedAt;
+  const recipient = getNode(noteRecipientId(n));
+
+  function submitSend() {
+    addAction('send', n.id, sendComment);
+    setSending(false);
+    setSendComment('');
+  }
 
   return (
     <article
@@ -99,6 +111,81 @@ export const NoteCard = forwardRef<
             ))}
           </ul>
         </details>
+      )}
+
+      {n.status === 'sent' && (
+        <div className="note-card__sent">
+          <strong>Отправлено на исправление{n.sentAt ? ` ${formatDateTimeRu(n.sentAt)}` : ''}</strong>
+          {recipient && <> · адресат: {recipient.title}{n.botId ? '' : ' (общее замечание)'}</>}
+          {n.dispatchedAt ? (
+            <> · передано боту {formatDateTimeRu(n.dispatchedAt)}</>
+          ) : (
+            <> · ждёт передачи боту</>
+          )}
+          {n.fixRequest && (
+            <div className="note-card__sent-comment">
+              <strong>Комментарий Di:</strong> {n.fixRequest}
+            </div>
+          )}
+        </div>
+      )}
+
+      {(canSend || canCancelSend) && !sending && (
+        <div className="note-card__actions">
+          {canSend && (
+            <button type="button" className="btn-send" onClick={() => setSending(true)}>
+              <Send size={14} />
+              Отправить на исправление
+              {recipient && !n.botId && <span className="btn-send__to">→ {recipient.title}</span>}
+            </button>
+          )}
+          {canCancelSend && (
+            <button
+              type="button"
+              className="btn-return"
+              title="Вернуть статус «Новое». Можно, пока замечание не передано боту."
+              onClick={() => cancelSend(n.id)}
+            >
+              <Undo2 size={14} />
+              Отменить отправку
+            </button>
+          )}
+        </div>
+      )}
+      {sending && (
+        <div className="note-card__return-form note-card__send-form">
+          <label htmlFor={`send-${n.id}`}>
+            Комментарий для бота{recipient ? ` «${recipient.title}»` : ''} (необязательно)
+          </label>
+          <textarea
+            id={`send-${n.id}`}
+            rows={3}
+            value={sendComment}
+            maxLength={600}
+            autoFocus
+            onChange={(e) => setSendComment(e.target.value)}
+            placeholder="Например: начни с проверки расписания рутины"
+          />
+          <p className="note-card__hint">
+            Статус станет «Отправлено ботам». В git это попадёт по кнопке «Сохранить в git» в панели сверху.
+          </p>
+          <div className="note-card__actions">
+            <button type="button" className="btn-send btn-send--primary" onClick={submitSend}>
+              <Send size={14} />
+              Отправить
+            </button>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => {
+                setSending(false);
+                setSendComment('');
+              }}
+            >
+              Отмена
+            </button>
+          </div>
+        </div>
       )}
 
       {(canConfirm || (inArchive && canReturn)) && !returning && (

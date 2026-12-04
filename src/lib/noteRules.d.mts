@@ -3,7 +3,7 @@ import type { Note } from '../types';
 export interface ConfirmAction {
   id: string;
   noteId: string;
-  action: 'confirm' | 'return';
+  action: 'confirm' | 'return' | 'send' | 'unsend';
   /** ISO-время нажатия, с часовым поясом */
   at: string;
   /** Локальная дата нажатия, YYYY-MM-DD */
@@ -21,6 +21,8 @@ export const NOTE_SEVERITIES: string[];
 export const NOTE_STATUSES: string[];
 export const OPEN_STATUSES: string[];
 export const ACTION_KINDS: string[];
+export const GENERAL_NOTE_RECIPIENT: string;
+export const SENDABLE_STATUSES: string[];
 export const ACTION_ID_RE: RegExp;
 export function isOpenStatus(status: string): boolean;
 export function actionShapeError(a: unknown): string | null;

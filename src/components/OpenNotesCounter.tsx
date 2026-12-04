@@ -8,7 +8,7 @@ export function OpenNotesCounter() {
   const navigate = useNavigate();
   const { notes } = useNotes();
   const c = notesCountByStatus(notes);
-  const open = c.new + c.in_progress + c.fixed;
+  const open = c.new + c.sent + c.in_progress + c.fixed;
   return (
     <button
       type="button"
@@ -22,7 +22,7 @@ export function OpenNotesCounter() {
       </div>
       <div className="label">Замечаний открыто</div>
       <div className="sub">
-        новых {c.new} · в работе {c.in_progress} · ждут подтверждения {c.fixed}
+        новых {c.new} · отправлено ботам {c.sent} · в работе {c.in_progress} · ждут подтверждения {c.fixed}
       </div>
       <span className="counter-hint">Нажми, чтобы открыть список</span>
     </button>

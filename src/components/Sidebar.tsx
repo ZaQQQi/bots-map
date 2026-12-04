@@ -25,7 +25,7 @@ export function Sidebar() {
   const [notesOpen, setNotesOpen] = useState(false);
   const { notes } = useNotes();
   const counts = notesCountByStatus(notes);
-  const open = counts.new + counts.in_progress + counts.fixed;
+  const open = counts.new + counts.sent + counts.in_progress + counts.fixed;
 
   return (
     <aside className="sidebar">

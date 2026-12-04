@@ -299,8 +299,28 @@ pub fn save_notes_and_publish(
         .and_then(|a| a.as_array())
         .map(|a| a.iter().filter(|x| x.get("action").and_then(|k| k.as_str()) == Some("confirm")).count())
         .unwrap_or(0);
-    let returned = n_applied.saturating_sub(confirmed);
-    let message = format!("Подтверждения замечаний (десктоп): подтверждено {confirmed}, возвращено {returned}");
+    let count_kind = |kind: &str| -> usize {
+        parsed
+            .get("applied")
+            .and_then(|a| a.as_array())
+            .map(|a| a.iter().filter(|x| x.get("action").and_then(|k| k.as_str()) == Some(kind)).count())
+            .unwrap_or(0)
+    };
+    let returned = count_kind("return");
+    let sent = count_kind("send");
+    let unsent = count_kind("unsend");
+    let mut parts: Vec<String> = Vec::new();
+    if confirmed > 0 { parts.push(format!("подтверждено {confirmed}")); }
+    if returned > 0 { parts.push(format!("возвращено {returned}")); }
+    if sent > 0 { parts.push(format!("отправлено на исправление {sent}")); }
+    if unsent > 0 { parts.push(format!("отменено отправок {unsent}")); }
+    let message = if sent == 0 && unsent == 0 {
+        format!("Подтверждения замечаний (десктоп): подтверждено {confirmed}, возвращено {returned}")
+    } else if confirmed == 0 && returned == 0 {
+        format!("Замечания ботам на исправление (десктоп): {}", parts.join(", "))
+    } else {
+        format!("Замечания (десктоп): {}", parts.join(", "))
+    };
     if let Err(e) = git.commit(&message) {
         return Err(format!("Коммит не удался: {e}"));
     }

@@ -1,12 +1,15 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { Send } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, Navigate, useSearchParams } from 'react-router-dom';
-import { useNotes } from '../lib/confirmations';
-import { data } from '../lib/data';
+import { addSendActions, useNotes } from '../lib/confirmations';
+import { isDesktop } from '../lib/desktop';
+import { data, getNode } from '../lib/data';
 import {
   NOTE_STATUS_LABELS,
   NOTE_TYPE_LABELS,
   compareNotes,
   isOpenNote,
+  noteRecipientId,
   notesCountByStatus,
 } from '../lib/journal';
 import type { Note, NoteStatus, NoteType } from '../types';
@@ -22,6 +25,7 @@ const STATUS_CHIPS: [StatusFilter, string][] = [
   ['open', 'Открытые'],
   ['fixed', 'Исправлено, ждёт подтверждения'],
   ['new', 'Новые'],
+  ['sent', 'Отправлено ботам'],
   ['in_progress', 'В работе'],
   ['rejected', 'Отклонено'],
   ['all', 'Все'],
@@ -60,6 +64,7 @@ export function NotesView() {
   const status = focusId ? 'all' : parseStatus(params.get('status'));
   const type = parseType(params.get('type'));
   const botParam = params.get('bot') ?? 'all';
+  const [sendAllOpen, setSendAllOpen] = useState(false);
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
 
   const bots = useMemo(() => data.nodes.filter((n) => n.type === 'bot'), []);
@@ -95,8 +100,11 @@ export function NotesView() {
     return <Navigate to={`/archive?id=${focused.id}`} replace />;
   }
 
+  const desktop = isDesktop();
+  const newNotes = useMemo(() => notes.filter((n) => n.status === 'new'), [notes]);
+
   const counts = notesCountByStatus(notes);
-  const open = counts.new + counts.in_progress + counts.fixed;
+  const open = counts.new + counts.sent + counts.in_progress + counts.fixed;
 
   return (
     <>
@@ -113,6 +121,9 @@ export function NotesView() {
           </div>
           <div className="notes-summary__item">
             <strong>{counts.new}</strong> новых
+          </div>
+          <div className="notes-summary__item">
+            <strong>{counts.sent}</strong> отправлено ботам
           </div>
           <div className="notes-summary__item">
             <strong>{counts.in_progress}</strong> в работе
@@ -139,6 +150,15 @@ export function NotesView() {
             </button>
           ))}
         </div>
+        {desktop && newNotes.length > 0 && (
+          <div className="send-all-bar">
+            <button type="button" className="btn-send" onClick={() => setSendAllOpen(true)}>
+              <Send size={14} />
+              Отправить все новые ({newNotes.length})
+            </button>
+            <span className="muted">Все замечания со статусом «Новое» станут «Отправлено ботам».</span>
+          </div>
+        )}
         <div className="filters">
           {TYPE_CHIPS.map(([id, label]) => (
             <button
@@ -184,6 +204,57 @@ export function NotesView() {
           </div>
         )}
       </div>
+      {sendAllOpen && <SendAllDialog notes={newNotes} onClose={() => setSendAllOpen(false)} />}
     </>
+  );
+}
+
+/** Маленький диалог «Отправить все новые»: необязательный общий комментарий. */
+function SendAllDialog({ notes, onClose }: { notes: Note[]; onClose: () => void }) {
+  const [comment, setComment] = useState('');
+  const recipients = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const n of notes) {
+      const id = noteRecipientId(n);
+      m.set(id, (m.get(id) ?? 0) + 1);
+    }
+    return [...m.entries()].map(([id, count]) => `${getNode(id)?.title ?? id}: ${count}`);
+  }, [notes]);
+
+  function submit() {
+    addSendActions(
+      notes.map((n) => n.id),
+      comment,
+    );
+    onClose();
+  }
+
+  return (
+    <div className="pin-overlay" role="dialog" aria-modal="true" aria-label="Отправить все новые">
+      <div className="pin-card send-all-dialog">
+        <h2>Отправить все новые на исправление</h2>
+        <p className="pin-card__lead">
+          Замечаний со статусом «Новое»: <strong>{notes.length}</strong> ({notes.map((n) => n.id).join(', ')}).
+          <br />
+          Адресаты — {recipients.join(', ')}. Общие замечания уходят Начальнику.
+        </p>
+        <label className="pin-field">
+          <span>Общий комментарий для ботов (необязательно)</span>
+          <textarea rows={3} maxLength={600} value={comment} onChange={(e) => setComment(e.target.value)} />
+        </label>
+        <p className="note-card__hint">
+          Статусы поменяются сразу, а в git попадут по кнопке «Сохранить в git» в панели сверху.
+        </p>
+        <div className="note-card__actions">
+          <button type="button" className="btn-send btn-send--primary" onClick={submit} disabled={notes.length === 0}>
+            <Send size={14} />
+            Отправить все ({notes.length})
+          </button>
+          <button type="button" className="btn-ghost" onClick={onClose}>
+            Отмена
+          </button>
+        </div>
+      </div>
+    </div>
   );
 }

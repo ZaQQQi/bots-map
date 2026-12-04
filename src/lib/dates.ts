@@ -59,3 +59,10 @@ export function formatPeriodRu(from: string, to: string): string {
   }
   return `${formatDateRu(from)} — ${formatDateRu(to)}`;
 }
+
+/** «4 декабря 2026, 21:47» из ISO-времени (время берётся как записано, без пересчёта пояса) */
+export function formatDateTimeRu(iso: string): string {
+  const m = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})/.exec(iso);
+  if (!m) return formatDateRu(iso);
+  return `${formatDateRu(m[1])}, ${m[2]}:${m[3]}`;
+}

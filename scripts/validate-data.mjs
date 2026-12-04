@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import {
+  GENERAL_NOTE_RECIPIENT,
   ACTION_ID_RE,
   NOTE_SEVERITIES,
   NOTE_STATUSES,
@@ -181,6 +182,17 @@ for (const s of data.sections ?? []) {
   }
 }
 
+const isoDateTimeRe = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+/** Дата и время ISO с часовым поясом: 2026-12-04T21:47:05+03:00 */
+function checkIsoDateTime(value, what) {
+  if (typeof value !== 'string' || !isoDateTimeRe.test(value) || Number.isNaN(Date.parse(value))) {
+    fail(`${what}: нужны дата и время ISO с часовым поясом (например 2026-12-04T21:47:05+03:00), получено «${value}»`);
+  }
+  return value;
+}
+
+const agentIdRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
 const avatarsDir = join(root, 'src', 'assets', 'avatars');
 for (const n of data.nodes ?? []) {
   if (n.avatar === undefined) continue;
@@ -196,6 +208,27 @@ for (const n of data.nodes ?? []) {
     fail(
       `узел «${n.id}»: файл аватарки src/assets/avatars/${n.avatar} не найден`,
     );
+  }
+}
+
+// agentId: у каждого бота должен быть id агента — по нему рутина отправки на исправление пишет боту
+{
+  const seenAgent = new Map();
+  for (const n of data.nodes ?? []) {
+    if (n.type === 'bot') {
+      if (typeof n.agentId !== 'string' || !agentIdRe.test(n.agentId)) {
+        fail(`бот «${n.id}»: нужен agentId (id агента, UUID)`);
+        continue;
+      }
+      if (seenAgent.has(n.agentId)) fail(`бот «${n.id}»: agentId совпадает с ботом «${seenAgent.get(n.agentId)}»`);
+      seenAgent.set(n.agentId, n.id);
+    } else if (n.agentId !== undefined) {
+      fail(`узел «${n.id}»: agentId допустим только у ботов (type bot)`);
+    }
+  }
+  const general = (data.nodes ?? []).find((n) => n.id === GENERAL_NOTE_RECIPIENT);
+  if (!general || general.type !== 'bot') {
+    fail(`адресат общих замечаний «${GENERAL_NOTE_RECIPIENT}» не найден среди ботов`);
   }
 }
 
@@ -301,7 +334,7 @@ for (const n of notes) {
   }
   // даты по статусам
   const confirmedAt = n.confirmedAt ?? null;
-  if (n.status === 'new' || n.status === 'in_progress') {
+  if (n.status === 'new' || n.status === 'sent' || n.status === 'in_progress') {
     if (n.resolvedAt !== null && n.resolvedAt !== undefined) {
       fail(`${w}: у замечания в статусе «${n.status}» resolvedAt должен быть null`);
     }
@@ -325,6 +358,25 @@ for (const n of notes) {
     }
   }
   if (n.fixNote !== undefined) checkNonEmptyString(n.fixNote, `${w}: fixNote`, 600);
+  // отправка на исправление (десктоп): sent / sentAt / dispatchedAt / fixRequest
+  const sentAt = n.sentAt ?? null;
+  const dispatchedAt = n.dispatchedAt ?? null;
+  if (n.status === 'sent' && sentAt === null) {
+    fail(`${w}: статус «sent» требует sentAt (время отправки на исправление)`);
+  }
+  if (sentAt !== null) checkIsoDateTime(sentAt, `${w}: sentAt`);
+  if (dispatchedAt !== null) {
+    checkIsoDateTime(dispatchedAt, `${w}: dispatchedAt`);
+    if (sentAt === null) fail(`${w}: dispatchedAt без sentAt`);
+    else if (Date.parse(dispatchedAt) < Date.parse(sentAt)) fail(`${w}: dispatchedAt раньше sentAt`);
+    if (n.status === 'sent') {
+      fail(`${w}: есть dispatchedAt, значит замечание уже передано боту — статус должен быть «in_progress», а не «sent»`);
+    }
+  }
+  if (n.status === 'new' && sentAt !== null) {
+    fail(`${w}: у замечания в статусе «new» не должно быть sentAt (после отмены отправки поле снимается)`);
+  }
+  if (n.fixRequest !== undefined) checkNonEmptyString(n.fixRequest, `${w}: fixRequest`, 600);
   if (n.returns !== undefined) {
     if (!Array.isArray(n.returns)) fail(`${w}: returns должен быть массивом`);
     n.returns.forEach((rt, i) => {

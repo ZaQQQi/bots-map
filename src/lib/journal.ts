@@ -1,6 +1,6 @@
 import notesRaw from '../data/notes.json';
 import reportsRaw from '../data/reports.json';
-import { isOpenStatus } from './noteRules.mjs';
+import { GENERAL_NOTE_RECIPIENT, isOpenStatus } from './noteRules.mjs';
 import type {
   Note,
   NoteSeverity,
@@ -43,6 +43,7 @@ export const NOTE_SEVERITY_LABELS: Record<NoteSeverity, string> = {
 
 export const NOTE_STATUS_LABELS: Record<NoteStatus, string> = {
   new: 'Новое',
+  sent: 'Отправлено ботам',
   in_progress: 'В работе',
   fixed: 'Исправлено',
   confirmed: 'Подтверждено',
@@ -71,9 +72,10 @@ const SEVERITY_ORDER: Record<NoteSeverity, number> = {
 const STATUS_ORDER: Record<NoteStatus, number> = {
   fixed: 0,
   new: 1,
-  in_progress: 2,
-  rejected: 3,
-  confirmed: 4,
+  sent: 2,
+  in_progress: 3,
+  rejected: 4,
+  confirmed: 5,
 };
 
 /** Открытое = новое, в работе или исправленное, но ещё не подтверждённое */
@@ -98,6 +100,7 @@ export function openNotes(list: Note[]): Note[] {
 export function notesCountByStatus(list: Note[]): Record<NoteStatus, number> {
   const out: Record<NoteStatus, number> = {
     new: 0,
+    sent: 0,
     in_progress: 0,
     fixed: 0,
     confirmed: 0,
@@ -135,4 +138,9 @@ export function reportForNote(noteId: string): Report | undefined {
   return [...reports]
     .reverse()
     .find((r) => r.notesOpened.includes(noteId));
+}
+
+/** Бот-адресат отправки на исправление: бот замечания, для общего замечания (botId = null) — Начальника. */
+export function noteRecipientId(n: Note): string {
+  return n.botId ?? GENERAL_NOTE_RECIPIENT;
 }
