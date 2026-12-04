@@ -10,7 +10,14 @@ import { CommandPalette } from './components/CommandPalette';
 import { RoutinesView } from './components/RoutinesView';
 import { ReportsView } from './components/ReportsView';
 import { NotesView } from './components/NotesView';
+import { ArchiveView } from './components/ArchiveView';
+import { UndoToast } from './components/UndoToast';
 import { getSection, routeToSection } from './lib/data';
+import type { BootResult } from './lib/boot';
+import { refreshPinStatus, useSession } from './lib/desktopSession';
+import { PinScreen } from './components/PinScreen';
+import { DesktopBar } from './components/DesktopBar';
+import { DesktopGate } from './components/DesktopGate';
 import { GraphLayoutProvider } from './context/GraphLayoutContext';
 
 function SectionPage() {
@@ -62,26 +69,40 @@ function AppRoutes() {
       <Route path="/reports" element={<ReportsView />} />
       <Route path="/reports/:reportId" element={<ReportsView />} />
       <Route path="/notes" element={<NotesView />} />
+      <Route path="/archive" element={<ArchiveView />} />
       <Route path="/:sectionId" element={<SectionPage />} />
     </Routes>
   );
 }
 
-export default function App() {
-  return (
+export default function App({ boot }: { boot: BootResult }) {
+  const session = useSession();
+  useEffect(() => {
+    if (boot.desktop) void refreshPinStatus();
+  }, [boot.desktop]);
+
+  if (boot.desktop && (!session.pin || !session.pin.unlocked)) {
+    return <PinScreen />;
+  }
+
+  const shell = (
     <AppProvider>
       <HashRouter>
         <GraphLayoutProvider>
           <div className="app-shell">
             <Sidebar />
             <main className="main-area">
+              <DesktopBar />
               <AppRoutes />
             </main>
           </div>
           <TourBar />
           <CommandPalette />
+          <UndoToast />
         </GraphLayoutProvider>
       </HashRouter>
     </AppProvider>
   );
+
+  return boot.desktop ? <DesktopGate>{shell}</DesktopGate> : shell;
 }

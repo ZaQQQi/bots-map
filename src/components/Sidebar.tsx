@@ -1,11 +1,12 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { ClipboardList, FileText, Lock, Search } from 'lucide-react';
+import { Archive, ClipboardList, FileText, Lock, Search } from 'lucide-react';
 import { data, sectionMenuCount } from '../lib/data';
 import { resolveIcon } from '../lib/icons';
 import { useApp } from '../context/AppContext';
 import { useState } from 'react';
 import { formatDateRu } from '../lib/dates';
-import { openNotesCount } from '../lib/journal';
+import { useNotes } from '../lib/confirmations';
+import { notesCountByStatus } from '../lib/journal';
 
 const routes: Record<string, string> = {
   all: '/all',
@@ -22,6 +23,9 @@ export function Sidebar() {
   const layoutParam = new URLSearchParams(location.search).get('layout');
   const graphSearch = layoutParam ? `?layout=${layoutParam}` : '';
   const [notesOpen, setNotesOpen] = useState(false);
+  const { notes } = useNotes();
+  const counts = notesCountByStatus(notes);
+  const open = counts.new + counts.in_progress + counts.fixed;
 
   return (
     <aside className="sidebar">
@@ -82,7 +86,17 @@ export function Sidebar() {
           >
             <ClipboardList size={18} />
             <span>Замечания</span>
-            <span className="nav-link__count">{openNotesCount()}</span>
+            <span className="nav-link__count">{open}</span>
+          </NavLink>
+        </li>
+        <li className="nav-item">
+          <NavLink
+            to="/archive"
+            className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
+          >
+            <Archive size={18} />
+            <span>Архив замечаний</span>
+            <span className="nav-link__count">{counts.confirmed}</span>
           </NavLink>
         </li>
       </ul>

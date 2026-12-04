@@ -1,5 +1,6 @@
 import { Lock, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { useNotes } from '../lib/confirmations';
 import {
   data,
   getCategory,
@@ -33,7 +34,8 @@ function formatField(
 }
 
 function BotNotes({ botId }: { botId: string }) {
-  const all = notesForBot(botId);
+  const { notes } = useNotes();
+  const all = notesForBot(notes, botId);
   const open = all.filter(isOpenNote);
   return (
     <div className="detail-section">

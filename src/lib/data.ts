@@ -11,11 +11,27 @@ import type {
   Tour,
 } from '../types';
 
-export const data = raw as BotsData;
+export let data = raw as BotsData;
 
-const nodeMap = new Map(data.nodes.map((n) => [n.id, n]));
-const routineMap = new Map(data.routines.map((r) => [r.id, r]));
-const categoryMap = new Map(data.categories.map((c) => [c.id, c]));
+const nodeMap = new Map<string, BotNodeData>();
+const routineMap = new Map<string, Routine>();
+const categoryMap = new Map<string, Category>();
+
+function rebuildMaps() {
+  nodeMap.clear();
+  routineMap.clear();
+  categoryMap.clear();
+  for (const n of data.nodes) nodeMap.set(n.id, n);
+  for (const r of data.routines) routineMap.set(r.id, r);
+  for (const c of data.categories) categoryMap.set(c.id, c);
+}
+rebuildMaps();
+
+/** Десктоп: подменить данные карты на прочитанные с диска (до первого рендера) */
+export function setBotsData(next: BotsData) {
+  data = next;
+  rebuildMaps();
+}
 
 export function getNode(id: string): BotNodeData | undefined {
   return nodeMap.get(id);

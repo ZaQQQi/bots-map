@@ -1,0 +1,96 @@
+import { useEffect } from 'react';
+import { HashRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { AppProvider, useApp } from './context/AppContext';
+import { Sidebar } from './components/Sidebar';
+import { SectionHeader } from './components/SectionHeader';
+import { GraphView } from './components/GraphView';
+import { DetailPanel } from './components/DetailPanel';
+import { TourBar } from './components/TourBar';
+import { CommandPalette } from './components/CommandPalette';
+import { RoutinesView } from './components/RoutinesView';
+import { ReportsView } from './components/ReportsView';
+import { NotesView } from './components/NotesView';
+import { ArchiveView } from './components/ArchiveView';
+import { UndoToast } from './components/UndoToast';
+import { initConfirmations } from './lib/confirmations';
+import { getSection, routeToSection } from './lib/data';
+import { GraphLayoutProvider } from './context/GraphLayoutContext';
+
+function SectionPage() {
+  const { sectionId = 'all' } = useParams();
+  const sid = routeToSection(sectionId);
+  const section = getSection(sid);
+  const {
+    bumpGraphKey,
+    setSelectedNodeId,
+    pendingSelectNodeId,
+    setPendingSelectNodeId,
+  } = useApp();
+
+  useEffect(() => {
+    bumpGraphKey();
+    if (pendingSelectNodeId) {
+      setSelectedNodeId(pendingSelectNodeId);
+      setPendingSelectNodeId(null);
+    } else {
+      setSelectedNodeId(null);
+    }
+    // pendingSelectNodeId читаем только при смене раздела (см. промпт: выделение после навигации)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- намеренно только sid
+  }, [sid, bumpGraphKey, setSelectedNodeId, setPendingSelectNodeId]);
+
+  if (!section) return null;
+
+  return (
+    <>
+      <SectionHeader sectionId={sid} />
+      <div className="content-row">
+        <div className={`graph-column fresh`} key={sid}>
+          {section.kind === 'graph' ? (
+            <GraphView sectionId={sid} />
+          ) : (
+            <RoutinesView />
+          )}
+        </div>
+        <DetailPanel />
+      </div>
+    </>
+  );
+}
+
+function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/" element={<Navigate to="/all" replace />} />
+      <Route path="/reports" element={<ReportsView />} />
+      <Route path="/reports/:reportId" element={<ReportsView />} />
+      <Route path="/notes" element={<NotesView />} />
+      <Route path="/archive" element={<ArchiveView />} />
+      <Route path="/:sectionId" element={<SectionPage />} />
+    </Routes>
+  );
+}
+
+export default function App() {
+  useEffect(() => {
+    void initConfirmations();
+  }, []);
+
+  return (
+    <AppProvider>
+      <HashRouter>
+        <GraphLayoutProvider>
+          <div className="app-shell">
+            <Sidebar />
+            <main className="main-area">
+              <AppRoutes />
+            </main>
+          </div>
+          <TourBar />
+          <CommandPalette />
+          <UndoToast />
+        </GraphLayoutProvider>
+      </HashRouter>
+    </AppProvider>
+  );
+}

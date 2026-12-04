@@ -166,7 +166,18 @@ export interface SectionCounters {
 
 export type NoteType = 'error' | 'suggestion' | 'improvement' | 'risk';
 export type NoteSeverity = 'low' | 'medium' | 'high';
-export type NoteStatus = 'new' | 'in_progress' | 'resolved' | 'rejected';
+/** new — новое, in_progress — в работе, fixed — исправлено (ждёт подтверждения Di),
+ *  confirmed — подтверждено Di (лежит в «Архиве замечаний»), rejected — отклонено */
+export type NoteStatus = 'new' | 'in_progress' | 'fixed' | 'confirmed' | 'rejected';
+
+export interface NoteReturn {
+  /** Дата возврата в работу, YYYY-MM-DD */
+  date: string;
+  /** Комментарий Di: что не исправлено */
+  comment: string;
+  /** id действия из файла подтверждений (для защиты от повторного применения) */
+  actionId?: string;
+}
 
 export interface Note {
   /** n-001, n-002 ... */
@@ -182,8 +193,16 @@ export interface Note {
   status: NoteStatus;
   title: string;
   text: string;
-  /** Дата решения или отклонения; null, пока замечание открыто */
+  /** Дата, когда замечание исправлено (fixed, confirmed) или отклонено (rejected); null у новых и «в работе» */
   resolvedAt: string | null;
+  /** Что именно сделано для исправления (необязательно) */
+  fixNote?: string;
+  /** Дата подтверждения Di; только у confirmed */
+  confirmedAt?: string | null;
+  /** Возвраты «Не исправлено, вернуть» с комментариями */
+  returns?: NoteReturn[];
+  /** id применённых действий подтверждения (служебное поле, не править руками) */
+  appliedActions?: string[];
 }
 
 export interface NotesFile {
@@ -253,7 +272,10 @@ export interface Report {
   changes: ReportChange[];
   spend: ReportSpend | null;
   notesOpened: string[];
+  /** Исправлено за период */
   notesResolved: string[];
+  /** Подтверждено Di за период (необязательно) */
+  notesConfirmed?: string[];
 }
 
 export interface ReportsFile {

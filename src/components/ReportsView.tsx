@@ -6,11 +6,11 @@ import {
   CHANGE_TYPE_LABELS,
   NOTE_STATUS_LABELS,
   NOTE_TYPE_LABELS,
-  getNote,
   getReport,
   reports,
 } from '../lib/journal';
 import type { Report, ReportTotals } from '../types';
+import { useNotes } from '../lib/confirmations';
 import { JournalHeader } from './JournalHeader';
 
 const TOTAL_CARDS: { key: keyof ReportTotals; label: string }[] = [
@@ -35,6 +35,8 @@ function Delta({ now, before }: { now: number; before: number | undefined }) {
 }
 
 function ReportBody({ report, prev }: { report: Report; prev?: Report }) {
+  const { notes } = useNotes();
+  const getNote = (id: string) => notes.find((n) => n.id === id);
   return (
     <div className="report">
       <div className="report__head">
@@ -129,7 +131,9 @@ function ReportBody({ report, prev }: { report: Report; prev?: Report }) {
         </section>
       )}
 
-      {(report.notesOpened.length > 0 || report.notesResolved.length > 0) && (
+      {(report.notesOpened.length > 0 ||
+        report.notesResolved.length > 0 ||
+        (report.notesConfirmed?.length ?? 0) > 0) && (
         <section className="report-block">
           <h4>Замечания в этом отчёте</h4>
           {report.notesOpened.length > 0 && (
@@ -158,10 +162,28 @@ function ReportBody({ report, prev }: { report: Report; prev?: Report }) {
           {report.notesResolved.length > 0 && (
             <>
               <div className="report-block__sub">
-                Закрыто ({report.notesResolved.length})
+                Исправлено ({report.notesResolved.length})
               </div>
               <ul className="report-notes">
                 {report.notesResolved.map((id) => {
+                  const n = getNote(id);
+                  if (!n) return null;
+                  return (
+                    <li key={id}>
+                      <Link to={`/notes?id=${id}`}>{n.title}</Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </>
+          )}
+          {(report.notesConfirmed?.length ?? 0) > 0 && (
+            <>
+              <div className="report-block__sub">
+                Подтверждено Di ({report.notesConfirmed!.length})
+              </div>
+              <ul className="report-notes">
+                {report.notesConfirmed!.map((id) => {
                   const n = getNote(id);
                   if (!n) return null;
                   return (

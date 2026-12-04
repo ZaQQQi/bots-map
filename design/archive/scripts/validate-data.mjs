@@ -1,0 +1,485 @@
+import { existsSync, readFileSync } from 'fs';
+import { fileURLToPath } from 'url';
+import { dirname, join } from 'path';
+import {
+  ACTION_ID_RE,
+  NOTE_SEVERITIES,
+  NOTE_STATUSES,
+  NOTE_TYPES,
+  OPEN_STATUSES,
+  parseConfirmations,
+} from '../src/lib/noteRules.mjs';
+
+const root = dirname(dirname(fileURLToPath(import.meta.url)));
+const dataPath = join(root, 'src', 'data', 'bots.json');
+
+function fail(msg) {
+  console.error(`Ошибка валидации данных: ${msg}`);
+  process.exit(1);
+}
+
+let data;
+try {
+  data = JSON.parse(readFileSync(dataPath, 'utf8'));
+} catch (e) {
+  fail(`не удалось прочитать ${dataPath}: ${e.message}`);
+}
+
+function checkDuplicates(items, what, getId) {
+  const seen = new Set();
+  for (const item of items ?? []) {
+    const id = getId(item);
+    if (seen.has(id)) fail(`повторяющийся id «${id}» (${what})`);
+    seen.add(id);
+  }
+}
+
+checkDuplicates(data.nodes, 'узел', (n) => n.id);
+checkDuplicates(data.edges, 'ребро', (e) => e.id);
+checkDuplicates(data.routines, 'рутина', (r) => r.id);
+checkDuplicates(data.tours, 'тур', (t) => t.id);
+checkDuplicates(data.sections, 'раздел', (s) => s.id);
+
+const nodeIds = new Set((data.nodes ?? []).map((n) => n.id));
+const edgeIds = new Set((data.edges ?? []).map((e) => e.id));
+const routineIds = new Set((data.routines ?? []).map((r) => r.id));
+const tourIds = new Set((data.tours ?? []).map((t) => t.id));
+const categoryIds = new Set((data.categories ?? []).map((c) => c.id));
+
+for (const e of data.edges ?? []) {
+  if (!nodeIds.has(e.source)) fail(`ребро «${e.id}»: source «${e.source}» не найден среди nodes`);
+  if (!nodeIds.has(e.target)) fail(`ребро «${e.id}»: target «${e.target}» не найден среди nodes`);
+}
+
+const optionalDateRe =
+  /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})?)?$/;
+
+function validateOptionalRoutineDate(routine, fieldName) {
+  if (!(fieldName in routine)) return;
+  const v = routine[fieldName];
+  if (v === null || v === undefined) return;
+  if (typeof v !== 'string' || v.trim() === '') {
+    fail(
+      `рутина «${routine.id}»: поле «${fieldName}» должно быть null или непустой строкой`,
+    );
+  }
+  if (!optionalDateRe.test(v.trim())) {
+    fail(
+      `рутина «${routine.id}»: поле «${fieldName}» должно быть датой YYYY-MM-DD или ISO-датой/временем`,
+    );
+  }
+}
+
+for (const r of data.routines ?? []) {
+  if (!nodeIds.has(r.botId)) fail(`рутина «${r.id}»: botId «${r.botId}» не найден среди nodes`);
+  validateOptionalRoutineDate(r, 'since');
+  validateOptionalRoutineDate(r, 'nextRun');
+}
+
+for (const n of data.nodes ?? []) {
+  for (const rid of n.routines ?? []) {
+    if (!routineIds.has(rid)) fail(`у узла «${n.id}» в routines указан неизвестный id «${rid}»`);
+  }
+}
+
+for (const r of data.routines ?? []) {
+  const bot = data.nodes.find((n) => n.id === r.botId);
+  if (bot && !(bot.routines ?? []).includes(r.id)) {
+    fail(`рутина «${r.id}» не перечислена в routines бота «${r.botId}»`);
+  }
+}
+
+for (const t of data.tours ?? []) {
+  for (const step of t.steps ?? []) {
+    for (const nid of step.nodeIds ?? []) {
+      if (!nodeIds.has(nid)) fail(`тур «${t.id}»: неизвестный nodeId «${nid}» в шаге`);
+    }
+    for (const eid of step.edgeIds ?? []) {
+      if (!edgeIds.has(eid)) fail(`тур «${t.id}»: неизвестный edgeId «${eid}» в шаге`);
+    }
+  }
+}
+
+function validateSchemeArray(arr, path, requireColor = true) {
+  if (!arr) return;
+  if (!Array.isArray(arr)) fail(`${path} должен быть массивом`);
+  const seen = new Set();
+  for (const item of arr) {
+    if (!item.id || typeof item.id !== 'string' || !item.id.trim()) {
+      fail(`${path}: у элемента нужен непустой id`);
+    }
+    if (seen.has(item.id)) fail(`${path}: повторяющийся id «${item.id}»`);
+    seen.add(item.id);
+    if (!item.label || typeof item.label !== 'string' || !item.label.trim()) {
+      fail(`${path}: у «${item.id}» нужен непустой label`);
+    }
+    if (requireColor && item.colorCategory && !categoryIds.has(item.colorCategory)) {
+      fail(
+        `${path}: у «${item.id}» colorCategory «${item.colorCategory}» не найден в categories`,
+      );
+    }
+    for (const nid of item.nodeIds ?? []) {
+      if (!nodeIds.has(nid)) {
+        fail(`${path}: у «${item.id}» неизвестный nodeId «${nid}»`);
+      }
+    }
+    for (const eid of item.edgeIds ?? []) {
+      if (!edgeIds.has(eid)) {
+        fail(`${path}: у «${item.id}» неизвестный edgeId «${eid}»`);
+      }
+    }
+  }
+  return seen;
+}
+
+const ls = data.layoutSchemes;
+if (ls !== undefined && ls !== null && typeof ls !== 'object') {
+  fail('layoutSchemes должен быть объектом');
+}
+const laneSchemeIds = validateSchemeArray(ls?.lanes, 'layoutSchemes.lanes');
+const metroLineIds = validateSchemeArray(ls?.metroLines, 'layoutSchemes.metroLines');
+const clusterSchemeIds = validateSchemeArray(ls?.clusters, 'layoutSchemes.clusters');
+
+for (const n of data.nodes ?? []) {
+  if (n.lane !== undefined) {
+    if (typeof n.lane !== 'string' || !n.lane.trim()) {
+      fail(`узел «${n.id}»: lane должен быть непустой строкой`);
+    }
+    if (laneSchemeIds && !laneSchemeIds.has(n.lane)) {
+      fail(
+        `узел «${n.id}»: lane «${n.lane}» не найден в layoutSchemes.lanes`,
+      );
+    }
+  }
+}
+
+for (const e of data.edges ?? []) {
+  if (e.line !== undefined) {
+    if (typeof e.line !== 'string' || !e.line.trim()) {
+      fail(`ребро «${e.id}»: line должен быть непустой строкой`);
+    }
+    if (metroLineIds && !metroLineIds.has(e.line)) {
+      fail(
+        `ребро «${e.id}»: line «${e.line}» не найден в layoutSchemes.metroLines`,
+      );
+    }
+  }
+}
+
+for (const s of data.sections ?? []) {
+  for (const nid of s.nodeIds ?? []) {
+    if (!nodeIds.has(nid)) fail(`раздел «${s.id}»: неизвестный nodeId «${nid}»`);
+  }
+  if (s.kind === 'graph') {
+    const layout = s.layout ?? {};
+    for (const nid of s.nodeIds ?? []) {
+      if (!layout[nid]) fail(`раздел «${s.id}»: нет layout для узла «${nid}»`);
+    }
+  }
+  if (s.tour && !tourIds.has(s.tour)) {
+    fail(`раздел «${s.id}»: tour «${s.tour}» не найден в tours`);
+  }
+}
+
+const avatarsDir = join(root, 'src', 'assets', 'avatars');
+for (const n of data.nodes ?? []) {
+  if (n.avatar === undefined) continue;
+  if (typeof n.avatar !== 'string' || !n.avatar.trim()) {
+    fail(`узел «${n.id}»: avatar должен быть непустой строкой`);
+  }
+  if (n.avatar.includes('/') || n.avatar.includes('\\') || n.avatar.includes('..')) {
+    fail(`узел «${n.id}»: avatar должен быть именем файла без пути`);
+  }
+  try {
+    readFileSync(join(avatarsDir, n.avatar));
+  } catch {
+    fail(
+      `узел «${n.id}»: файл аватарки src/assets/avatars/${n.avatar} не найден`,
+    );
+  }
+}
+
+
+/* ===================== Журнал обновлений: updatedAt, отчёты, замечания ===================== */
+
+const isoDateRe = /^\d{4}-\d{2}-\d{2}$/;
+
+function checkIsoDate(value, what) {
+  if (typeof value !== 'string' || !isoDateRe.test(value)) {
+    fail(`${what}: нужна дата YYYY-MM-DD, получено «${value}»`);
+  }
+  const d = new Date(`${value}T00:00:00Z`);
+  if (Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== value) {
+    fail(`${what}: «${value}» — не существующая дата`);
+  }
+  return value;
+}
+
+function checkNonEmptyString(value, what, maxLen = 2000) {
+  if (typeof value !== 'string' || !value.trim()) fail(`${what}: нужна непустая строка`);
+  if (value.length > maxLen) fail(`${what}: длиннее ${maxLen} символов`);
+}
+
+function readJson(relPath) {
+  const full = join(root, 'src', 'data', relPath);
+  try {
+    return { text: readFileSync(full, 'utf8'), json: JSON.parse(readFileSync(full, 'utf8')) };
+  } catch (e) {
+    fail(`не удалось прочитать ${full}: ${e.message}`);
+  }
+}
+
+// Запрет секретов: ключи, адреса кошельков, вебхуки, почты, chat id
+const SECRET_PATTERNS = [
+  [/\b0x[0-9a-fA-F]{40}\b/, 'похоже на адрес кошелька (0x…)'],
+  [/\b[0-9a-fA-F]{64}\b/, 'похоже на приватный ключ или хеш (64 hex)'],
+  [/\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/, 'похоже на адрес кошелька (base58)'],
+  [/\b(?:bc1|tb1)[a-z0-9]{25,60}\b/, 'похоже на адрес кошелька (bech32)'],
+  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}/, 'похоже на адрес почты'],
+  [/hooks\.slack\.com|discord(?:app)?\.com\/api\/webhooks|api\.telegram\.org\/bot|\/webhook(?:s)?\/[A-Za-z0-9_-]{6,}/i, 'похоже на вебхук'],
+  [/\b\d{8,10}:[A-Za-z0-9_-]{30,}\b/, 'похоже на токен Telegram-бота'],
+  [/\b(?:sk|pk|api|key|token|secret)[-_][A-Za-z0-9_-]{16,}\b/i, 'похоже на API-ключ'],
+  [/chat[_\s-]?id\W{0,4}-?\d{5,}/i, 'похоже на chat id'],
+  [/\b(?:seed|мнемоник\w*|сид-фраз\w*)\W+(?:[a-z]{3,8}\s+){5,}/i, 'похоже на seed-фразу'],
+];
+
+function scanSecrets(text, fileName) {
+  for (const [re, why] of SECRET_PATTERNS) {
+    const m = re.exec(text);
+    if (m) fail(`${fileName}: найден фрагмент «${m[0].slice(0, 24)}…» — ${why}. Секреты в файлы не кладём`);
+  }
+}
+
+const botsText = readFileSync(dataPath, 'utf8');
+const reportsFile = readJson('reports.json');
+const notesFile = readJson('notes.json');
+scanSecrets(botsText, 'bots.json');
+scanSecrets(reportsFile.text, 'reports.json');
+scanSecrets(notesFile.text, 'notes.json');
+
+// --- meta.updatedAt
+const updatedAt = checkIsoDate(data.meta?.updatedAt, 'meta.updatedAt');
+const generatedAtOk = data.meta?.generatedAt;
+if (typeof generatedAtOk === 'string' && isoDateRe.test(generatedAtOk) && updatedAt < generatedAtOk) {
+  fail(`meta.updatedAt (${updatedAt}) раньше meta.generatedAt (${generatedAtOk})`);
+}
+
+// --- замечания
+
+if (!Array.isArray(notesFile.json?.notes)) fail('notes.json: нужен массив notes');
+const notes = notesFile.json.notes;
+checkDuplicates(notes, 'замечание', (n) => n.id);
+const noteIds = new Set();
+const usedActionIds = new Set();
+const routineById = new Map((data.routines ?? []).map((r) => [r.id, r]));
+
+for (const n of notes) {
+  const w = `замечание «${n.id}»`;
+  if (typeof n.id !== 'string' || !/^n-\d{3,}$/.test(n.id)) {
+    fail(`${w}: id должен быть вида n-001`);
+  }
+  noteIds.add(n.id);
+  checkIsoDate(n.date, `${w}: date`);
+  if (n.date > updatedAt) fail(`${w}: date (${n.date}) позже meta.updatedAt (${updatedAt})`);
+  if (!NOTE_TYPES.includes(n.type)) fail(`${w}: type «${n.type}» не из ${NOTE_TYPES.join('|')}`);
+  if (!NOTE_SEVERITIES.includes(n.severity)) fail(`${w}: severity «${n.severity}» не из ${NOTE_SEVERITIES.join('|')}`);
+  if (!NOTE_STATUSES.includes(n.status)) fail(`${w}: status «${n.status}» не из ${NOTE_STATUSES.join('|')}`);
+  checkNonEmptyString(n.title, `${w}: title`, 140);
+  checkNonEmptyString(n.text, `${w}: text`, 1500);
+  if (n.botId !== null && n.botId !== undefined) {
+    if (!nodeIds.has(n.botId)) fail(`${w}: botId «${n.botId}» не найден среди nodes`);
+    if (data.nodes.find((x) => x.id === n.botId)?.type !== 'bot') {
+      fail(`${w}: botId «${n.botId}» — это не бот (type не bot)`);
+    }
+  }
+  if (n.routineId !== null && n.routineId !== undefined) {
+    const r = routineById.get(n.routineId);
+    if (!r) fail(`${w}: routineId «${n.routineId}» не найден среди routines`);
+    if (n.botId !== r.botId) {
+      fail(`${w}: у рутины «${n.routineId}» бот «${r.botId}», а в замечании botId «${n.botId}»`);
+    }
+  }
+  // даты по статусам
+  const confirmedAt = n.confirmedAt ?? null;
+  if (n.status === 'new' || n.status === 'in_progress') {
+    if (n.resolvedAt !== null && n.resolvedAt !== undefined) {
+      fail(`${w}: у замечания в статусе «${n.status}» resolvedAt должен быть null`);
+    }
+    if (confirmedAt !== null) fail(`${w}: у замечания в статусе «${n.status}» confirmedAt должен быть null`);
+  } else {
+    // fixed, confirmed, rejected: дата исправления или отклонения обязательна
+    if (n.resolvedAt === null || n.resolvedAt === undefined) {
+      fail(`${w}: статус «${n.status}» требует resolvedAt (дата исправления или отклонения)`);
+    }
+    checkIsoDate(n.resolvedAt, `${w}: resolvedAt`);
+    if (n.resolvedAt < n.date) fail(`${w}: resolvedAt раньше date`);
+    if (n.resolvedAt > updatedAt) fail(`${w}: resolvedAt позже meta.updatedAt`);
+    if (n.status === 'confirmed') {
+      if (confirmedAt === null) fail(`${w}: статус «confirmed» требует confirmedAt (дата подтверждения)`);
+      checkIsoDate(confirmedAt, `${w}: confirmedAt`);
+      if (confirmedAt < n.resolvedAt) fail(`${w}: confirmedAt раньше resolvedAt`);
+      if (confirmedAt > updatedAt) fail(`${w}: confirmedAt позже meta.updatedAt`);
+    } else if (confirmedAt !== null) {
+      fail(`${w}: confirmedAt допустим только у статуса «confirmed»`);
+    }
+  }
+  if (n.fixNote !== undefined) checkNonEmptyString(n.fixNote, `${w}: fixNote`, 600);
+  if (n.returns !== undefined) {
+    if (!Array.isArray(n.returns)) fail(`${w}: returns должен быть массивом`);
+    n.returns.forEach((rt, i) => {
+      const rw = `${w}: returns[${i}]`;
+      checkIsoDate(rt.date, `${rw}: date`);
+      if (rt.date > updatedAt) fail(`${rw}: date позже meta.updatedAt`);
+      checkNonEmptyString(rt.comment, `${rw}: comment`, 600);
+      if (rt.actionId !== undefined && !ACTION_ID_RE.test(rt.actionId)) fail(`${rw}: actionId вида a-xxxxxxxx`);
+    });
+  }
+  if (n.appliedActions !== undefined) {
+    if (!Array.isArray(n.appliedActions)) fail(`${w}: appliedActions должен быть массивом`);
+    for (const id of n.appliedActions) {
+      if (typeof id !== 'string' || !ACTION_ID_RE.test(id)) fail(`${w}: appliedActions содержит неверный id «${id}»`);
+      if (usedActionIds.has(id)) fail(`${w}: действие «${id}» применено дважды (повтор в appliedActions)`);
+      usedActionIds.add(id);
+    }
+  }
+}
+
+// --- отчёты
+const REPORT_KINDS = ['initial', 'weekly'];
+const CHANGE_TYPES = [
+  'bot_added', 'bot_removed', 'bot_state', 'routine_added', 'routine_removed',
+  'routine_paused', 'routine_resumed', 'schedule_changed', 'link_changed', 'other',
+];
+const REMOVED_TYPES = ['bot_removed', 'routine_removed'];
+const TOTAL_KEYS = [
+  'bots', 'botsActive', 'botsIdle', 'botsDormant',
+  'routinesActive', 'routinesPaused', 'routinesUnknown', 'notesOpen',
+];
+
+if (!Array.isArray(reportsFile.json?.reports)) fail('reports.json: нужен массив reports');
+const reports = reportsFile.json.reports;
+checkDuplicates(reports, 'отчёт', (r) => r.id);
+
+for (const r of reports) {
+  const w = `отчёт «${r.id}»`;
+  checkIsoDate(r.date, `${w}: date`);
+  if (r.id !== r.date) fail(`${w}: id должен совпадать с date (${r.date})`);
+  if (r.date > updatedAt) fail(`${w}: date позже meta.updatedAt (${updatedAt})`);
+  if (!REPORT_KINDS.includes(r.kind)) fail(`${w}: kind «${r.kind}» не из ${REPORT_KINDS.join('|')}`);
+  checkIsoDate(r.periodFrom, `${w}: periodFrom`);
+  checkIsoDate(r.periodTo, `${w}: periodTo`);
+  if (r.periodFrom > r.periodTo) fail(`${w}: periodFrom позже periodTo`);
+  if (r.periodTo > r.date) fail(`${w}: periodTo позже date`);
+  checkNonEmptyString(r.title, `${w}: title`, 140);
+  checkNonEmptyString(r.summary, `${w}: summary`, 1500);
+
+  if (!r.totals || typeof r.totals !== 'object') fail(`${w}: нужен объект totals`);
+  for (const k of TOTAL_KEYS) {
+    if (!Number.isInteger(r.totals[k]) || r.totals[k] < 0) {
+      fail(`${w}: totals.${k} должно быть целым числом ≥ 0`);
+    }
+  }
+
+  if (!Array.isArray(r.highlights) || r.highlights.length === 0) {
+    fail(`${w}: highlights — непустой массив строк`);
+  }
+  r.highlights.forEach((h, i) => checkNonEmptyString(h, `${w}: highlights[${i}]`, 1200));
+
+  if (!Array.isArray(r.changes)) fail(`${w}: changes должен быть массивом (может быть пустым)`);
+  r.changes.forEach((c, i) => {
+    const cw = `${w}: changes[${i}]`;
+    if (!CHANGE_TYPES.includes(c.type)) fail(`${cw}: type «${c.type}» не из ${CHANGE_TYPES.join('|')}`);
+    checkNonEmptyString(c.title, `${cw}: title`, 140);
+    checkNonEmptyString(c.text, `${cw}: text`, 1000);
+    const removed = REMOVED_TYPES.includes(c.type);
+    if (c.botId !== null && c.botId !== undefined && !removed && !nodeIds.has(c.botId)) {
+      fail(`${cw}: botId «${c.botId}» не найден среди nodes`);
+    }
+    if (c.routineId !== null && c.routineId !== undefined && !removed) {
+      const rt = routineById.get(c.routineId);
+      if (!rt) fail(`${cw}: routineId «${c.routineId}» не найден среди routines`);
+      if (c.botId && c.botId !== rt.botId) {
+        fail(`${cw}: у рутины «${c.routineId}» бот «${rt.botId}», а указан botId «${c.botId}»`);
+      }
+    }
+    if (c.type.startsWith('routine_') && !removed && !c.routineId) {
+      fail(`${cw}: для «${c.type}» нужен routineId`);
+    }
+    if (c.type.startsWith('bot_') && !removed && !c.botId) {
+      fail(`${cw}: для «${c.type}» нужен botId`);
+    }
+  });
+
+  if (r.spend !== null && r.spend !== undefined) {
+    checkNonEmptyString(r.spend.periodLabel, `${w}: spend.periodLabel`, 140);
+    if (!Array.isArray(r.spend.items) || r.spend.items.length === 0) {
+      fail(`${w}: spend.items — непустой массив (или поставьте spend: null)`);
+    }
+    r.spend.items.forEach((it, i) => {
+      const sw = `${w}: spend.items[${i}]`;
+      checkNonEmptyString(it.label, `${sw}: label`, 140);
+      if (typeof it.percent !== 'number' || it.percent < 0 || it.percent > 100) {
+        fail(`${sw}: percent должен быть числом 0–100`);
+      }
+      if (it.botId !== null && it.botId !== undefined && !nodeIds.has(it.botId)) {
+        fail(`${sw}: botId «${it.botId}» не найден среди nodes`);
+      }
+    });
+    if (typeof r.spend.note !== 'string') fail(`${w}: spend.note должна быть строкой (можно пустой)`);
+  }
+
+  for (const key of ['notesOpened', 'notesResolved', 'notesConfirmed']) {
+    if (key === 'notesConfirmed' && r[key] === undefined) continue;
+    if (!Array.isArray(r[key])) fail(`${w}: ${key} должен быть массивом id замечаний`);
+    for (const id of r[key]) {
+      if (!noteIds.has(id)) fail(`${w}: ${key} ссылается на неизвестное замечание «${id}»`);
+    }
+  }
+}
+
+if (reports.length > 0) {
+  const latest = [...reports].sort((a, b) => b.date.localeCompare(a.date))[0];
+  if (latest.date > updatedAt) fail(`последний отчёт (${latest.date}) новее meta.updatedAt (${updatedAt})`);
+  if (latest.date === updatedAt) {
+    // Последний отчёт за сегодняшнюю дату обновления обязан совпадать с данными карты
+    const botNodes = data.nodes.filter((n) => n.type === 'bot');
+    const expected = {
+      bots: botNodes.length,
+      botsActive: botNodes.filter((n) => n.state === 'active').length,
+      botsIdle: botNodes.filter((n) => n.state === 'idle').length,
+      botsDormant: botNodes.filter((n) => n.state === 'dormant').length,
+      routinesActive: data.routines.filter((x) => x.status === 'active').length,
+      routinesPaused: data.routines.filter((x) => x.status === 'paused').length,
+      routinesUnknown: data.routines.filter((x) => x.status === 'unknown').length,
+      notesOpen: notes.filter((n) => OPEN_STATUSES.includes(n.status)).length,
+    };
+    for (const k of TOTAL_KEYS) {
+      if (latest.totals[k] !== expected[k]) {
+        fail(
+          `отчёт «${latest.id}»: totals.${k} = ${latest.totals[k]}, а по данным сейчас ${expected[k]}. Обновите отчёт или данные`,
+        );
+      }
+    }
+  }
+}
+
+// Файл подтверждений из приложения (inbox/confirmations.json): только предупреждение, сборку не блокирует
+const inboxPath = join(root, 'inbox', 'confirmations.json');
+if (existsSync(inboxPath)) {
+  try {
+    const parsed = parseConfirmations(JSON.parse(readFileSync(inboxPath, 'utf8')));
+    if (parsed.errors.length) console.warn(`Предупреждение: inbox/confirmations.json: ${parsed.errors.join('; ')}`);
+    const pending = parsed.actions.filter((a) => !usedActionIds.has(a.id));
+    if (pending.length) console.log(`В inbox/confirmations.json ждут применения подтверждений: ${pending.length}.`);
+  } catch (e) {
+    console.warn(`Предупреждение: inbox/confirmations.json не читается: ${e.message}`);
+  }
+}
+
+console.log(
+  `Журнал обновлений в порядке: отчётов ${reports.length}, замечаний ${notes.length} (открытых ${
+    notes.filter((n) => OPEN_STATUSES.includes(n.status)).length
+  }), обновлено ${updatedAt}.`,
+);
+
+console.log('Данные bots.json прошли валидацию.');

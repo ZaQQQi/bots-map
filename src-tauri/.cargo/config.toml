@@ -1,0 +1,5 @@
+# Скрипты сборки в release-профиле без strip/LTO — иначе Defender часто блокирует их запуск.
+[profile.release.build-override]
+opt-level = 0
+debug = true
+strip = false

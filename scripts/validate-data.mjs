@@ -1,6 +1,14 @@
-import { readFileSync } from 'fs';
+import { existsSync, readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
+import {
+  ACTION_ID_RE,
+  NOTE_SEVERITIES,
+  NOTE_STATUSES,
+  NOTE_TYPES,
+  OPEN_STATUSES,
+  parseConfirmations,
+} from '../src/lib/noteRules.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const dataPath = join(root, 'src', 'data', 'bots.json');
@@ -257,15 +265,12 @@ if (typeof generatedAtOk === 'string' && isoDateRe.test(generatedAtOk) && update
 }
 
 // --- замечания
-const NOTE_TYPES = ['error', 'suggestion', 'improvement', 'risk'];
-const NOTE_SEVERITIES = ['low', 'medium', 'high'];
-const NOTE_STATUSES = ['new', 'in_progress', 'resolved', 'rejected'];
-const OPEN_STATUSES = ['new', 'in_progress'];
 
 if (!Array.isArray(notesFile.json?.notes)) fail('notes.json: нужен массив notes');
 const notes = notesFile.json.notes;
 checkDuplicates(notes, 'замечание', (n) => n.id);
 const noteIds = new Set();
+const usedActionIds = new Set();
 const routineById = new Map((data.routines ?? []).map((r) => [r.id, r]));
 
 for (const n of notes) {
@@ -294,16 +299,48 @@ for (const n of notes) {
       fail(`${w}: у рутины «${n.routineId}» бот «${r.botId}», а в замечании botId «${n.botId}»`);
     }
   }
-  const closed = !OPEN_STATUSES.includes(n.status);
-  if (closed) {
+  // даты по статусам
+  const confirmedAt = n.confirmedAt ?? null;
+  if (n.status === 'new' || n.status === 'in_progress') {
+    if (n.resolvedAt !== null && n.resolvedAt !== undefined) {
+      fail(`${w}: у замечания в статусе «${n.status}» resolvedAt должен быть null`);
+    }
+    if (confirmedAt !== null) fail(`${w}: у замечания в статусе «${n.status}» confirmedAt должен быть null`);
+  } else {
+    // fixed, confirmed, rejected: дата исправления или отклонения обязательна
     if (n.resolvedAt === null || n.resolvedAt === undefined) {
-      fail(`${w}: статус «${n.status}» требует resolvedAt (дата решения)`);
+      fail(`${w}: статус «${n.status}» требует resolvedAt (дата исправления или отклонения)`);
     }
     checkIsoDate(n.resolvedAt, `${w}: resolvedAt`);
     if (n.resolvedAt < n.date) fail(`${w}: resolvedAt раньше date`);
     if (n.resolvedAt > updatedAt) fail(`${w}: resolvedAt позже meta.updatedAt`);
-  } else if (n.resolvedAt !== null && n.resolvedAt !== undefined) {
-    fail(`${w}: у открытого замечания (${n.status}) resolvedAt должен быть null`);
+    if (n.status === 'confirmed') {
+      if (confirmedAt === null) fail(`${w}: статус «confirmed» требует confirmedAt (дата подтверждения)`);
+      checkIsoDate(confirmedAt, `${w}: confirmedAt`);
+      if (confirmedAt < n.resolvedAt) fail(`${w}: confirmedAt раньше resolvedAt`);
+      // confirmedAt и даты возвратов ставит десктоп-приложение в любой день, поэтому они могут быть позже
+      // meta.updatedAt (дата последнего еженедельного обновления). Это не ошибка.
+    } else if (confirmedAt !== null) {
+      fail(`${w}: confirmedAt допустим только у статуса «confirmed»`);
+    }
+  }
+  if (n.fixNote !== undefined) checkNonEmptyString(n.fixNote, `${w}: fixNote`, 600);
+  if (n.returns !== undefined) {
+    if (!Array.isArray(n.returns)) fail(`${w}: returns должен быть массивом`);
+    n.returns.forEach((rt, i) => {
+      const rw = `${w}: returns[${i}]`;
+      checkIsoDate(rt.date, `${rw}: date`);
+      checkNonEmptyString(rt.comment, `${rw}: comment`, 600);
+      if (rt.actionId !== undefined && !ACTION_ID_RE.test(rt.actionId)) fail(`${rw}: actionId вида a-xxxxxxxx`);
+    });
+  }
+  if (n.appliedActions !== undefined) {
+    if (!Array.isArray(n.appliedActions)) fail(`${w}: appliedActions должен быть массивом`);
+    for (const id of n.appliedActions) {
+      if (typeof id !== 'string' || !ACTION_ID_RE.test(id)) fail(`${w}: appliedActions содержит неверный id «${id}»`);
+      if (usedActionIds.has(id)) fail(`${w}: действие «${id}» применено дважды (повтор в appliedActions)`);
+      usedActionIds.add(id);
+    }
   }
 }
 
@@ -391,7 +428,8 @@ for (const r of reports) {
     if (typeof r.spend.note !== 'string') fail(`${w}: spend.note должна быть строкой (можно пустой)`);
   }
 
-  for (const key of ['notesOpened', 'notesResolved']) {
+  for (const key of ['notesOpened', 'notesResolved', 'notesConfirmed']) {
+    if (key === 'notesConfirmed' && r[key] === undefined) continue;
     if (!Array.isArray(r[key])) fail(`${w}: ${key} должен быть массивом id замечаний`);
     for (const id of r[key]) {
       if (!noteIds.has(id)) fail(`${w}: ${key} ссылается на неизвестное замечание «${id}»`);
@@ -417,11 +455,32 @@ if (reports.length > 0) {
     };
     for (const k of TOTAL_KEYS) {
       if (latest.totals[k] !== expected[k]) {
+        if (k === 'notesOpen') {
+          // Di подтверждает исправления в десктоп-приложении между пятницами: число открытых в отчёте —
+          // снимок на дату отчёта и может отличаться от текущего. Это предупреждение, а не ошибка.
+          console.warn(
+            `Предупреждение: отчёт «${latest.id}»: totals.notesOpen = ${latest.totals[k]}, а по данным сейчас ${expected[k]} (подтверждения Di после отчёта)`,
+          );
+          continue;
+        }
         fail(
           `отчёт «${latest.id}»: totals.${k} = ${latest.totals[k]}, а по данным сейчас ${expected[k]}. Обновите отчёт или данные`,
         );
       }
     }
+  }
+}
+
+// Файл подтверждений из приложения (inbox/confirmations.json): только предупреждение, сборку не блокирует
+const inboxPath = join(root, 'inbox', 'confirmations.json');
+if (existsSync(inboxPath)) {
+  try {
+    const parsed = parseConfirmations(JSON.parse(readFileSync(inboxPath, 'utf8')));
+    if (parsed.errors.length) console.warn(`Предупреждение: inbox/confirmations.json: ${parsed.errors.join('; ')}`);
+    const pending = parsed.actions.filter((a) => !usedActionIds.has(a.id));
+    if (pending.length) console.log(`В inbox/confirmations.json ждут применения подтверждений: ${pending.length}.`);
+  } catch (e) {
+    console.warn(`Предупреждение: inbox/confirmations.json не читается: ${e.message}`);
   }
 }
 

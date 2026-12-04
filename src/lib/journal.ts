@@ -1,5 +1,6 @@
 import notesRaw from '../data/notes.json';
 import reportsRaw from '../data/reports.json';
+import { isOpenStatus } from './noteRules.mjs';
 import type {
   Note,
   NoteSeverity,
@@ -11,12 +12,21 @@ import type {
   ReportsFile,
 } from '../types';
 
-export const notes: Note[] = (notesRaw as unknown as NotesFile).notes;
+/** Замечания как они записаны в notes.json (без учёта нажатий, ещё не внесённых в данные) */
+export let baseNotes: Note[] = (notesRaw as unknown as NotesFile).notes;
 
 /** Отчёты: новые сверху */
-export const reports: Report[] = [
-  ...(reportsRaw as unknown as ReportsFile).reports,
-].sort((a, b) => b.date.localeCompare(a.date));
+export let reports: Report[] = sortReports((reportsRaw as unknown as ReportsFile).reports);
+
+function sortReports(list: Report[]): Report[] {
+  return [...list].sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** Десктоп: подменить замечания и отчёты на прочитанные с диска (до первого рендера) */
+export function setJournalData(notes: Note[], reps: Report[]) {
+  baseNotes = notes;
+  reports = sortReports(reps);
+}
 
 export const NOTE_TYPE_LABELS: Record<NoteType, string> = {
   error: 'Ошибка',
@@ -34,7 +44,8 @@ export const NOTE_SEVERITY_LABELS: Record<NoteSeverity, string> = {
 export const NOTE_STATUS_LABELS: Record<NoteStatus, string> = {
   new: 'Новое',
   in_progress: 'В работе',
-  resolved: 'Решено',
+  fixed: 'Исправлено',
+  confirmed: 'Подтверждено',
   rejected: 'Отклонено',
 };
 
@@ -56,15 +67,18 @@ const SEVERITY_ORDER: Record<NoteSeverity, number> = {
   medium: 1,
   low: 2,
 };
+/** Исправленные идут первыми: они ждут подтверждения Di */
 const STATUS_ORDER: Record<NoteStatus, number> = {
-  new: 0,
-  in_progress: 1,
-  resolved: 2,
+  fixed: 0,
+  new: 1,
+  in_progress: 2,
   rejected: 3,
+  confirmed: 4,
 };
 
+/** Открытое = новое, в работе или исправленное, но ещё не подтверждённое */
 export function isOpenNote(n: Note): boolean {
-  return n.status === 'new' || n.status === 'in_progress';
+  return isOpenStatus(n.status);
 }
 
 /** Открытые сверху, внутри — по важности, потом новые даты */
@@ -77,32 +91,35 @@ export function compareNotes(a: Note, b: Note): number {
   );
 }
 
-export function openNotes(): Note[] {
-  return notes.filter(isOpenNote);
+export function openNotes(list: Note[]): Note[] {
+  return list.filter(isOpenNote);
 }
 
-export function openNotesCount(): number {
-  return openNotes().length;
-}
-
-export function notesCountByStatus(): Record<NoteStatus, number> {
+export function notesCountByStatus(list: Note[]): Record<NoteStatus, number> {
   const out: Record<NoteStatus, number> = {
     new: 0,
     in_progress: 0,
-    resolved: 0,
+    fixed: 0,
+    confirmed: 0,
     rejected: 0,
   };
-  for (const n of notes) out[n.status]++;
+  for (const n of list) out[n.status]++;
   return out;
 }
 
-export function getNote(id: string): Note | undefined {
-  return notes.find((n) => n.id === id);
+export function openNotesCount(list: Note[]): number {
+  return openNotes(list).length;
 }
 
-/** Замечания бота: его собственные и по его рутинам (у рутины botId = бот) */
-export function notesForBot(botId: string): Note[] {
-  return notes.filter((n) => n.botId === botId).sort(compareNotes);
+export function getNote(list: Note[], id: string): Note | undefined {
+  return list.find((n) => n.id === id);
+}
+
+/** Замечания бота (в том числе по его рутинам); архив не включаем */
+export function notesForBot(list: Note[], botId: string): Note[] {
+  return list
+    .filter((n) => n.botId === botId && n.status !== 'confirmed')
+    .sort(compareNotes);
 }
 
 export function getReport(id: string): Report | undefined {

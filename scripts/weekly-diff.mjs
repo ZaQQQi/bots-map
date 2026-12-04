@@ -8,6 +8,7 @@ import { execFileSync } from 'child_process';
 import { existsSync, readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
+import { OPEN_STATUSES } from '../src/lib/noteRules.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const ref = process.argv[2] ?? 'HEAD';
@@ -55,7 +56,7 @@ const totals = {
   routinesActive: now.routines.filter((r) => r.status === 'active').length,
   routinesPaused: now.routines.filter((r) => r.status === 'paused').length,
   routinesUnknown: now.routines.filter((r) => r.status === 'unknown').length,
-  notesOpen: notes.notes.filter((n) => n.status === 'new' || n.status === 'in_progress').length,
+  notesOpen: notes.notes.filter((n) => OPEN_STATUSES.includes(n.status)).length,
 };
 
 const changes = [];
