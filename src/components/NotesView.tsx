@@ -18,7 +18,7 @@ import { JournalHeader } from './JournalHeader';
 import { NoteCard } from './NoteCard';
 
 /** В основном списке подтверждённых нет: они в «Архиве замечаний» */
-type StatusFilter = 'all' | 'open' | Exclude<NoteStatus, 'confirmed'>;
+type StatusFilter = 'all' | 'open' | Exclude<NoteStatus, 'confirmed' | 'dismissed'>;
 type TypeFilter = 'all' | NoteType;
 
 const STATUS_CHIPS: [StatusFilter, string][] = [
@@ -41,7 +41,7 @@ const TYPE_CHIPS: [TypeFilter, string][] = [
 
 function parseStatus(v: string | null): StatusFilter {
   if (v === 'all' || v === 'open') return v;
-  if (v && v in NOTE_STATUS_LABELS && v !== 'confirmed') return v as StatusFilter;
+  if (v && v in NOTE_STATUS_LABELS && v !== 'confirmed' && v !== 'dismissed') return v as StatusFilter;
   return 'open';
 }
 
@@ -51,7 +51,7 @@ function parseType(v: string | null): TypeFilter {
 }
 
 function matchStatus(n: Note, f: StatusFilter): boolean {
-  if (n.status === 'confirmed') return false;
+  if (n.status === 'confirmed' || n.status === 'dismissed') return false;
   if (f === 'all') return true;
   if (f === 'open') return isOpenNote(n);
   return n.status === f;
@@ -96,7 +96,7 @@ export function NotesView() {
 
   // Ссылка на подтверждённое замечание ведёт в архив
   const focused = focusId ? notes.find((n) => n.id === focusId) : undefined;
-  if (focused?.status === 'confirmed') {
+  if (focused?.status === 'confirmed' || focused?.status === 'dismissed') {
     return <Navigate to={`/archive?id=${focused.id}`} replace />;
   }
 
@@ -110,7 +110,7 @@ export function NotesView() {
     <>
       <JournalHeader
         title="Замечания"
-        desc="Найденные ошибки по ботам и рутинам, предложения, улучшения и риски. Когда замечание исправлено, оно получает статус «Исправлено»: нажми «Подтверждаю», и оно уйдёт в «Архив замечаний»."
+        desc="Найденные ошибки по ботам и рутинам, предложения, улучшения и риски. Когда замечание исправлено, оно получает статус «Исправлено»: нажми «Подтверждаю», и оно уйдёт в «Архив замечаний». Если исправлять не нужно, нажми «Не исправлять» — оно тоже уйдёт в архив как «Отклонено»."
       >
         <div className="notes-summary">
           <div className="notes-summary__item">
@@ -128,11 +128,13 @@ export function NotesView() {
           <div className="notes-summary__item">
             <strong>{counts.in_progress}</strong> в работе
           </div>
-          <div className="notes-summary__item">
-            <strong>{counts.rejected}</strong> отклонено
-          </div>
+          {counts.rejected > 0 && (
+            <div className="notes-summary__item">
+              <strong>{counts.rejected}</strong> старых отклонений
+            </div>
+          )}
           <Link className="notes-summary__item notes-summary__archive" to="/archive">
-            <strong>{counts.confirmed}</strong> в архиве →
+            <strong>{counts.confirmed + counts.dismissed}</strong> в архиве →
           </Link>
         </div>
         <ConfirmSyncPanel />

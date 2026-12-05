@@ -1,6 +1,6 @@
 import notesRaw from '../data/notes.json';
 import reportsRaw from '../data/reports.json';
-import { GENERAL_NOTE_RECIPIENT, isOpenStatus } from './noteRules.mjs';
+import { GENERAL_NOTE_RECIPIENT, isArchiveStatus, isOpenStatus } from './noteRules.mjs';
 import type {
   Note,
   NoteSeverity,
@@ -47,6 +47,7 @@ export const NOTE_STATUS_LABELS: Record<NoteStatus, string> = {
   in_progress: 'В работе',
   fixed: 'Исправлено',
   confirmed: 'Подтверждено',
+  dismissed: 'Отклонено',
   rejected: 'Отклонено',
 };
 
@@ -76,6 +77,7 @@ const STATUS_ORDER: Record<NoteStatus, number> = {
   in_progress: 3,
   rejected: 4,
   confirmed: 5,
+  dismissed: 6,
 };
 
 /** Открытое = новое, в работе или исправленное, но ещё не подтверждённое */
@@ -104,6 +106,7 @@ export function notesCountByStatus(list: Note[]): Record<NoteStatus, number> {
     in_progress: 0,
     fixed: 0,
     confirmed: 0,
+    dismissed: 0,
     rejected: 0,
   };
   for (const n of list) out[n.status]++;
@@ -143,4 +146,14 @@ export function reportForNote(noteId: string): Report | undefined {
 /** Бот-адресат отправки на исправление: бот замечания, для общего замечания (botId = null) — Начальника. */
 export function noteRecipientId(n: Note): string {
   return n.botId ?? GENERAL_NOTE_RECIPIENT;
+}
+
+export function isArchivedNote(n: Note): boolean {
+  return isArchiveStatus(n.status);
+}
+
+/** Дата для сортировки и фильтра периода в архиве */
+export function archiveDate(n: Note): string {
+  if (n.status === 'dismissed') return (n.dismissedAt ?? '').slice(0, 10);
+  return n.confirmedAt ?? '';
 }

@@ -7,24 +7,39 @@ export const NOTE_TYPES = ['error', 'suggestion', 'improvement', 'risk'];
 export const NOTE_SEVERITIES = ['low', 'medium', 'high'];
 /** Порядок работы: new (новое) → sent (отправлено ботам на исправление) → in_progress (в работе,
  *  рутина передачи поставила dispatchedAt) → fixed (исправлено, ждёт подтверждения Di) →
- *  confirmed (подтверждено Di, архив). rejected — отклонено.
- *  sent ставит только десктоп-приложение (кнопка «Отправить на исправление»).
- *  confirmed ставит только Di в десктоп-приложении. */
-export const NOTE_STATUSES = ['new', 'sent', 'in_progress', 'fixed', 'confirmed', 'rejected'];
-/** «Открытые» = всё, что ещё не подтверждено и не отклонено. Исправленное считается открытым до подтверждения. */
+ *  confirmed (подтверждено Di, архив). dismissed — Di решил не исправлять (архив).
+ *  rejected — старый статус «отклонено» (в списке замечаний, не в архиве); новые отклонения — dismissed.
+ *  sent и dismissed ставит только десктоп-приложение. confirmed ставит только Di в десктопе. */
+export const NOTE_STATUSES = ['new', 'sent', 'in_progress', 'fixed', 'confirmed', 'dismissed', 'rejected'];
+/** «Открытые» = всё, что ещё не подтверждено, не отклонено Di и не rejected. Исправленное открыто до подтверждения. */
 export const OPEN_STATUSES = ['new', 'sent', 'in_progress', 'fixed'];
+/** В «Архиве замечаний»: подтверждённые и «не исправлять». */
+export const ARCHIVE_STATUSES = ['confirmed', 'dismissed'];
 
-export const ACTION_KINDS = ['confirm', 'return', 'send', 'unsend'];
+export const ACTION_KINDS = ['confirm', 'return', 'send', 'unsend', 'dismiss', 'restore'];
 /** Бот-адресат для общего замечания (botId = null) при отправке на исправление */
 export const GENERAL_NOTE_RECIPIENT = 'nachalnika';
 /** Статусы, из которых можно отправить на исправление */
 export const SENDABLE_STATUSES = ['new', 'in_progress'];
+/** Статусы, из которых можно нажать «Не исправлять» (для sent — только пока нет dispatchedAt) */
+export const DISMISSABLE_STATUSES = ['new', 'sent', 'in_progress'];
 export const ACTION_ID_RE = /^a-[A-Za-z0-9_-]{6,60}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const AT_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})?$/;
 
 export function isOpenStatus(status) {
   return OPEN_STATUSES.includes(status);
+}
+
+export function isArchiveStatus(status) {
+  return ARCHIVE_STATUSES.includes(status);
+}
+
+/** Можно ли нажать «Не исправлять»: new / in_progress / sent без dispatchedAt. */
+export function canDismiss(note) {
+  if (!note || !DISMISSABLE_STATUSES.includes(note.status)) return false;
+  if (note.status === 'sent' && note.dispatchedAt) return false;
+  return true;
 }
 
 /** Проверка одного действия из файла подтверждений. Возвращает текст ошибки или null. */
@@ -38,8 +53,8 @@ export function actionShapeError(a) {
   if (a.action === 'return') {
     if (typeof a.comment !== 'string' || !a.comment.trim()) return 'для return нужен непустой comment';
     if (a.comment.length > 600) return 'comment длиннее 600 символов';
-  } else if (a.action === 'send') {
-    // комментарий Di (fixRequest) необязателен
+  } else if (a.action === 'send' || a.action === 'dismiss') {
+    // комментарий (fixRequest / dismissReason) необязателен
     if (a.comment !== undefined && a.comment !== null) {
       if (typeof a.comment !== 'string') return 'comment должен быть строкой';
       if (a.comment.length > 600) return 'comment длиннее 600 символов';
@@ -90,6 +105,9 @@ export function appliedIds(notes) {
  * send:    из «Новое» или «В работе» → «Отправлено ботам» (sentAt = время нажатия,
  *          fixRequest = комментарий Di, если есть). Прошлая отметка передачи dispatchedAt снимается.
  * unsend:  из «Отправлено ботам», пока нет dispatchedAt → «Новое», поля отправки снимаются.
+ * dismiss: из «Новое», «Отправлено ботам» (без dispatchedAt) или «В работе» → «Отклонено»
+ *          (dismissedAt = время нажатия, dismissReason = комментарий, если есть).
+ * restore: из «Отклонено» → «Новое»; снимает dismissedAt, dismissReason, sentAt, dispatchedAt, fixRequest.
  */
 export function applyAction(note, action) {
   if (action.action === 'send') {
@@ -127,6 +145,40 @@ export function applyAction(note, action) {
     delete next.fixRequest;
     return { ok: true, note: next };
   }
+  if (action.action === 'dismiss') {
+    if (!canDismiss(note)) {
+      const why = note.status === 'sent' && note.dispatchedAt
+        ? 'замечание уже передано боту (есть dispatchedAt), отклонить нельзя'
+        : `«Не исправлять» можно только для «Новое», «Отправлено ботам» (пока не передано) или «В работе», сейчас «${note.status}»`;
+      return { ok: false, reason: why };
+    }
+    const next = {
+      ...note,
+      status: 'dismissed',
+      dismissedAt: action.at,
+      appliedActions: [...(note.appliedActions ?? []), action.id],
+    };
+    const comment = (action.comment ?? '').trim();
+    if (comment) next.dismissReason = comment;
+    else delete next.dismissReason;
+    return { ok: true, note: next };
+  }
+  if (action.action === 'restore') {
+    if (note.status !== 'dismissed') {
+      return { ok: false, reason: `вернуть из архива можно только «Отклонено», сейчас «${note.status}»` };
+    }
+    const next = {
+      ...note,
+      status: 'new',
+      appliedActions: [...(note.appliedActions ?? []), action.id],
+    };
+    delete next.dismissedAt;
+    delete next.dismissReason;
+    delete next.sentAt;
+    delete next.dispatchedAt;
+    delete next.fixRequest;
+    return { ok: true, note: next };
+  }
   if (action.action === 'confirm') {
     if (note.status === 'confirmed') return { ok: false, reason: 'уже подтверждено' };
     if (note.status !== 'fixed') {
@@ -142,6 +194,9 @@ export function applyAction(note, action) {
         appliedActions: [...(note.appliedActions ?? []), action.id],
       },
     };
+  }
+  if (action.action !== 'return') {
+    return { ok: false, reason: `неизвестное действие «${action.action}»` };
   }
   if (note.status !== 'fixed' && note.status !== 'confirmed') {
     return { ok: false, reason: `вернуть можно только «Исправлено» или «Подтверждено», сейчас «${note.status}»` };

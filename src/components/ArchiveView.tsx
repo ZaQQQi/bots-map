@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useNotes } from '../lib/confirmations';
 import { data } from '../lib/data';
 import { formatDateRu } from '../lib/dates';
-import { NOTE_SEVERITY_LABELS } from '../lib/journal';
+import { NOTE_SEVERITY_LABELS, archiveDate, isArchivedNote } from '../lib/journal';
 import type { NoteSeverity, NoteType } from '../types';
 import { ConfirmSyncPanel } from './ConfirmSyncPanel';
 import { JournalHeader } from './JournalHeader';
@@ -11,6 +11,7 @@ import { NoteCard } from './NoteCard';
 
 type TypeFilter = 'all' | NoteType;
 type PeriodFilter = 'all' | '7' | '30' | 'month';
+type KindFilter = 'all' | 'confirmed' | 'dismissed';
 
 const TYPE_CHIPS: [TypeFilter, string][] = [
   ['all', 'Все типы'],
@@ -18,6 +19,12 @@ const TYPE_CHIPS: [TypeFilter, string][] = [
   ['suggestion', 'Предложения'],
   ['improvement', 'Улучшения'],
   ['risk', 'Риски'],
+];
+
+const KIND_CHIPS: [KindFilter, string][] = [
+  ['all', 'Все в архиве'],
+  ['confirmed', 'Подтверждено'],
+  ['dismissed', 'Отклонено'],
 ];
 
 const PERIODS: [PeriodFilter, string][] = [
@@ -49,6 +56,7 @@ export function ArchiveView() {
   const { notes, pendingNoteIds } = useNotes();
   const focusId = params.get('id');
   const type = (TYPE_CHIPS.some(([id]) => id === params.get('type')) ? params.get('type') : 'all') as TypeFilter;
+  const kind = (KIND_CHIPS.some(([id]) => id === params.get('kind')) ? params.get('kind') : 'all') as KindFilter;
   const sev = (params.get('severity') ?? 'all') as 'all' | NoteSeverity;
   const botParam = params.get('bot') ?? 'all';
   const period = (PERIODS.some(([id]) => id === params.get('period')) ? params.get('period') : 'all') as PeriodFilter;
@@ -56,7 +64,7 @@ export function ArchiveView() {
   const cardRefs = useRef<Record<string, HTMLElement | null>>({});
 
   const bots = useMemo(() => data.nodes.filter((n) => n.type === 'bot'), []);
-  const archived = useMemo(() => notes.filter((n) => n.status === 'confirmed'), [notes]);
+  const archived = useMemo(() => notes.filter(isArchivedNote), [notes]);
 
   function setParam(key: string, value: string, empty: string) {
     const next = new URLSearchParams(params);
@@ -75,38 +83,49 @@ export function ArchiveView() {
         if (sev !== 'all' && n.severity !== sev) return false;
         if (botParam === 'general' && n.botId !== null) return false;
         if (botParam !== 'all' && botParam !== 'general' && n.botId !== botParam) return false;
-        if (from && (n.confirmedAt ?? '') < from) return false;
-        if (needle && !`${n.title} ${n.text} ${n.fixNote ?? ''}`.toLowerCase().includes(needle)) return false;
+        if (kind !== 'all' && n.status !== kind) return false;
+        if (from && archiveDate(n) < from) return false;
+        if (needle && !`${n.title} ${n.text} ${n.fixNote ?? ''} ${n.dismissReason ?? ''}`.toLowerCase().includes(needle)) return false;
         return true;
       })
       .sort(
         (a, b) =>
-          (b.confirmedAt ?? '').localeCompare(a.confirmedAt ?? '') || b.id.localeCompare(a.id),
+          archiveDate(b).localeCompare(archiveDate(a)) ||
+          (b.dismissedAt ?? b.confirmedAt ?? '').localeCompare(a.dismissedAt ?? a.confirmedAt ?? '') ||
+          b.id.localeCompare(a.id),
       );
-  }, [archived, type, sev, botParam, period, q]);
+  }, [archived, type, kind, sev, botParam, period, q]);
 
   useEffect(() => {
     if (!focusId) return;
     cardRefs.current[focusId]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }, [focusId, notes]);
 
-  const last = archived.reduce<string | null>(
-    (m, n) => (n.confirmedAt && (!m || n.confirmedAt > m) ? n.confirmedAt : m),
-    null,
-  );
+  const confirmedN = archived.filter((n) => n.status === 'confirmed').length;
+  const dismissedN = archived.filter((n) => n.status === 'dismissed').length;
+  const last = archived.reduce<string | null>((m, n) => {
+    const d = archiveDate(n);
+    return d && (!m || d > m) ? d : m;
+  }, null);
 
   return (
     <>
       <JournalHeader
         title="Архив замечаний"
-        desc="Замечания, которые Di подтвердил как исправленные. В основном списке и в счётчиках открытых их нет. Если что-то снова сломалось, замечание можно вернуть в работу."
+        desc="Замечания, которые Di подтвердил как исправленные, и те, которые решил не исправлять («Отклонено»). В основном списке и в счётчиках открытых их нет. Подтверждённое можно вернуть в работу, отклонённое — вернуть в статус «Новое»."
       >
         <div className="notes-summary">
           <div className="notes-summary__item">
             <strong>{archived.length}</strong> в архиве
           </div>
           <div className="notes-summary__item">
-            {last ? <>последнее подтверждение: {formatDateRu(last)}</> : <>подтверждённых пока нет</>}
+            <strong>{confirmedN}</strong> подтверждено
+          </div>
+          <div className="notes-summary__item">
+            <strong>{dismissedN}</strong> отклонено
+          </div>
+          <div className="notes-summary__item">
+            {last ? <>последнее: {formatDateRu(last)}</> : <>в архиве пока пусто</>}
           </div>
           <Link className="notes-summary__item notes-summary__archive" to="/notes">
             ← к открытым замечаниям
@@ -115,6 +134,18 @@ export function ArchiveView() {
         <ConfirmSyncPanel />
       </JournalHeader>
       <div className="page-scroll">
+        <div className="filters">
+          {KIND_CHIPS.map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              className={`chip${kind === id ? ' active' : ''}`}
+              onClick={() => setParam('kind', id, 'all')}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <div className="filters">
           {TYPE_CHIPS.map(([id, label]) => (
             <button
@@ -138,13 +169,13 @@ export function ArchiveView() {
         <div className="filters">
           <select
             className="filter-select filter-select--left"
-            aria-label="Период подтверждения"
+            aria-label="Период"
             value={period}
             onChange={(e) => setParam('period', e.target.value, 'all')}
           >
             {PERIODS.map(([id, label]) => (
               <option key={id} value={id}>
-                Подтверждено: {label.toLowerCase()}
+                {label}
               </option>
             ))}
           </select>
@@ -180,7 +211,7 @@ export function ArchiveView() {
         {filtered.length === 0 ? (
           <div className="empty-state">
             {archived.length === 0
-              ? 'В архиве пока пусто. Когда замечание станет «Исправлено», нажми «Подтверждаю» в разделе «Замечания».'
+              ? 'В архиве пока пусто. Когда замечание станет «Исправлено», нажми «Подтверждаю». Если исправлять не нужно — «Не исправлять».'
               : 'По этим фильтрам в архиве ничего нет.'}
           </div>
         ) : (

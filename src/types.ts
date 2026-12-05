@@ -169,8 +169,8 @@ export interface SectionCounters {
 export type NoteType = 'error' | 'suggestion' | 'improvement' | 'risk';
 export type NoteSeverity = 'low' | 'medium' | 'high';
 /** new — новое, in_progress — в работе, fixed — исправлено (ждёт подтверждения Di),
- *  confirmed — подтверждено Di (лежит в «Архиве замечаний»), rejected — отклонено */
-export type NoteStatus = 'new' | 'sent' | 'in_progress' | 'fixed' | 'confirmed' | 'rejected';
+ *  confirmed — подтверждено Di (архив), dismissed — Di решил не исправлять (архив), rejected — старое «отклонено» */
+export type NoteStatus = 'new' | 'sent' | 'in_progress' | 'fixed' | 'confirmed' | 'dismissed' | 'rejected';
 
 export interface NoteReturn {
   /** Дата возврата в работу, YYYY-MM-DD */
@@ -211,6 +211,10 @@ export interface Note {
   dispatchedAt?: string | null;
   /** Комментарий Di к отправке на исправление (необязательно) */
   fixRequest?: string;
+  /** Когда Di нажал «Не исправлять» (ISO-время с поясом). Только у dismissed */
+  dismissedAt?: string | null;
+  /** Причина, почему исправлять не надо (необязательно) */
+  dismissReason?: string;
 }
 
 export interface NotesFile {

@@ -1048,3 +1048,35 @@
   gap: 6px;
   text-align: left;
 }
+
+/* ---- Не исправлять (dismissed) ---- */
+.tag--status-dismissed {
+  background: rgba(148, 163, 184, 0.2);
+  color: #94a3b8;
+}
+.btn-dismiss {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  border: 1px solid rgba(148, 163, 184, 0.5);
+  background: rgba(148, 163, 184, 0.1);
+  color: #cbd5e1;
+  font: inherit;
+  cursor: pointer;
+}
+.btn-dismiss:hover:not(:disabled) {
+  background: rgba(148, 163, 184, 0.22);
+}
+.btn-dismiss--primary {
+  background: rgba(148, 163, 184, 0.28);
+}
+.note-card__dismissed {
+  margin: 8px 0;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  border-left: 3px solid #94a3b8;
+  background: rgba(148, 163, 184, 0.08);
+  font-size: 13px;
+}

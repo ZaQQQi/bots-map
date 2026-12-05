@@ -125,7 +125,9 @@ export function addAction(kind: ActionKind, noteId: string, comment?: string): C
     at,
     date,
     ...(kind === 'return' ? { comment: (comment ?? '').trim() } : {}),
-    ...(kind === 'send' && (comment ?? '').trim() ? { comment: (comment ?? '').trim() } : {}),
+    ...((kind === 'send' || kind === 'dismiss') && (comment ?? '').trim()
+      ? { comment: (comment ?? '').trim() }
+      : {}),
   };
   undoable = action;
   undoGroup = [action];

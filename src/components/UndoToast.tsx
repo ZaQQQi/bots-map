@@ -11,7 +11,7 @@ export function UndoToast() {
 
   useEffect(() => {
     if (!a) return;
-    const t = setTimeout(dismissUndo, a.action === 'send' ? 30000 : 10000);
+    const t = setTimeout(dismissUndo, a.action === 'send' || a.action === 'dismiss' || a.action === 'restore' ? 30000 : 10000);
     return () => clearTimeout(t);
   }, [a]);
 
@@ -29,13 +29,17 @@ export function UndoToast() {
           : `Замечание ${a.noteId} отправлено на исправление. В git ещё не сохранено.`
         : kind === 'unsend'
           ? `Отправка замечания ${a.noteId} отменена, статус «Новое».`
-          : `Замечание ${a.noteId} возвращено в работу.`;
+          : kind === 'dismiss'
+            ? `Замечание ${a.noteId} отклонено и перенесено в архив. В git ещё не сохранено.`
+            : kind === 'restore'
+              ? `Замечание ${a.noteId} возвращено, статус «Новое». В git ещё не сохранено.`
+              : `Замечание ${a.noteId} возвращено в работу.`;
   const busy = session.busy !== null;
 
   return (
     <div className="undo-toast" role="status">
       <span>{text}</span>
-      {kind === 'send' && (
+      {(kind === 'send' || kind === 'dismiss' || kind === 'restore') && (
         <button type="button" className="undo-toast__save" disabled={busy} onClick={() => void saveToGit()}>
           <Save size={14} />
           {session.busy === 'save' ? 'Сохраняю…' : 'Сохранить в git'}

@@ -334,7 +334,7 @@ for (const n of notes) {
   }
   // даты по статусам
   const confirmedAt = n.confirmedAt ?? null;
-  if (n.status === 'new' || n.status === 'sent' || n.status === 'in_progress') {
+  if (n.status === 'new' || n.status === 'sent' || n.status === 'in_progress' || n.status === 'dismissed') {
     if (n.resolvedAt !== null && n.resolvedAt !== undefined) {
       fail(`${w}: у замечания в статусе «${n.status}» resolvedAt должен быть null`);
     }
@@ -377,6 +377,17 @@ for (const n of notes) {
     fail(`${w}: у замечания в статусе «new» не должно быть sentAt (после отмены отправки поле снимается)`);
   }
   if (n.fixRequest !== undefined) checkNonEmptyString(n.fixRequest, `${w}: fixRequest`, 600);
+  const dismissedAt = n.dismissedAt ?? null;
+  if (n.status === 'dismissed') {
+    if (dismissedAt === null) fail(`${w}: статус «dismissed» требует dismissedAt (время нажатия «Не исправлять»)`);
+    else checkIsoDateTime(dismissedAt, `${w}: dismissedAt`);
+  } else if (dismissedAt !== null) {
+    fail(`${w}: dismissedAt допустим только у статуса «dismissed»`);
+  }
+  if (n.dismissReason !== undefined) {
+    checkNonEmptyString(n.dismissReason, `${w}: dismissReason`, 600);
+    if (n.status !== 'dismissed') fail(`${w}: dismissReason допустим только у статуса «dismissed»`);
+  }
   if (n.returns !== undefined) {
     if (!Array.isArray(n.returns)) fail(`${w}: returns должен быть массивом`);
     n.returns.forEach((rt, i) => {
@@ -508,11 +519,8 @@ if (reports.length > 0) {
     for (const k of TOTAL_KEYS) {
       if (latest.totals[k] !== expected[k]) {
         if (k === 'notesOpen') {
-          // Di подтверждает исправления в десктоп-приложении между пятницами: число открытых в отчёте —
-          // снимок на дату отчёта и может отличаться от текущего. Это предупреждение, а не ошибка.
-          console.warn(
-            `Предупреждение: отчёт «${latest.id}»: totals.notesOpen = ${latest.totals[k]}, а по данным сейчас ${expected[k]} (подтверждения Di после отчёта)`,
-          );
+          // totals.notesOpen в отчёте — снимок на пятницу. После этого Di в десктопе подтверждает
+          // исправления и нажимает «Не исправлять»: живой счётчик меняется, отчёт не переписываем.
           continue;
         }
         fail(

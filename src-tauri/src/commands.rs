@@ -309,14 +309,20 @@ pub fn save_notes_and_publish(
     let returned = count_kind("return");
     let sent = count_kind("send");
     let unsent = count_kind("unsend");
+    let dismissed = count_kind("dismiss");
+    let restored = count_kind("restore");
     let mut parts: Vec<String> = Vec::new();
     if confirmed > 0 { parts.push(format!("подтверждено {confirmed}")); }
     if returned > 0 { parts.push(format!("возвращено {returned}")); }
     if sent > 0 { parts.push(format!("отправлено на исправление {sent}")); }
     if unsent > 0 { parts.push(format!("отменено отправок {unsent}")); }
-    let message = if sent == 0 && unsent == 0 {
+    if dismissed > 0 { parts.push(format!("отклонено {dismissed}")); }
+    if restored > 0 { parts.push(format!("возвращено из архива {restored}")); }
+    let only_confirm = sent == 0 && unsent == 0 && dismissed == 0 && restored == 0;
+    let only_send = confirmed == 0 && returned == 0 && dismissed == 0 && restored == 0;
+    let message = if only_confirm {
         format!("Подтверждения замечаний (десктоп): подтверждено {confirmed}, возвращено {returned}")
-    } else if confirmed == 0 && returned == 0 {
+    } else if only_send {
         format!("Замечания ботам на исправление (десктоп): {}", parts.join(", "))
     } else {
         format!("Замечания (десктоп): {}", parts.join(", "))

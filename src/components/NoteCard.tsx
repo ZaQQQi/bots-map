@@ -1,8 +1,9 @@
-import { Check, RotateCcw, Send, Undo2 } from 'lucide-react';
+import { Ban, Check, RotateCcw, Send, Undo2 } from 'lucide-react';
 import { forwardRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApp } from '../context/AppContext';
 import { addAction, cancelSend } from '../lib/confirmations';
+import { canDismiss } from '../lib/noteRules.mjs';
 import { isDesktop } from '../lib/desktop';
 import { getNode, getRoutine } from '../lib/data';
 import { formatDateRu, formatDateTimeRu } from '../lib/dates';
@@ -28,6 +29,8 @@ export const NoteCard = forwardRef<
   const [comment, setComment] = useState('');
   const [sending, setSending] = useState(false);
   const [sendComment, setSendComment] = useState('');
+  const [dismissing, setDismissing] = useState(false);
+  const [dismissComment, setDismissComment] = useState('');
   const bot = n.botId ? getNode(n.botId) : undefined;
   const routine = n.routineId ? getRoutine(n.routineId) : undefined;
   const rep = reportForNote(n.id);
@@ -55,6 +58,8 @@ export const NoteCard = forwardRef<
   const canReturn = desktop && (n.status === 'fixed' || n.status === 'confirmed');
   const canSend = desktop && (n.status === 'new' || n.status === 'in_progress');
   const canCancelSend = desktop && n.status === 'sent' && !n.dispatchedAt;
+  const canDismissNote = desktop && canDismiss(n);
+  const canRestore = desktop && n.status === 'dismissed';
   const recipient = getNode(noteRecipientId(n));
 
   function submitSend() {
@@ -63,13 +68,19 @@ export const NoteCard = forwardRef<
     setSendComment('');
   }
 
+  function submitDismiss() {
+    addAction('dismiss', n.id, dismissComment);
+    setDismissing(false);
+    setDismissComment('');
+  }
+
   return (
     <article
       ref={ref}
       id={`note-${n.id}`}
       className={`note-card note-card--${n.severity}${highlight ? ' highlight' : ''}${
         isOpenNote(n) ? '' : ' note-card--closed'
-      }${n.status === 'fixed' ? ' note-card--fixed' : ''}`}
+      }${n.status === 'fixed' ? ' note-card--fixed' : ''}${n.status === 'dismissed' ? ' note-card--closed' : ''}`}
     >
       <div className="note-card__badges">
         <span className={`tag tag--type-${n.type}`}>{NOTE_TYPE_LABELS[n.type]}</span>
@@ -113,6 +124,17 @@ export const NoteCard = forwardRef<
         </details>
       )}
 
+      {n.status === 'dismissed' && (
+        <div className="note-card__dismissed">
+          <strong>Не исправлять{n.dismissedAt ? ` · ${formatDateTimeRu(n.dismissedAt)}` : ''}</strong>
+          {n.dismissReason && (
+            <div className="note-card__sent-comment">
+              <strong>Причина:</strong> {n.dismissReason}
+            </div>
+          )}
+        </div>
+      )}
+
       {n.status === 'sent' && (
         <div className="note-card__sent">
           <strong>Отправлено на исправление{n.sentAt ? ` ${formatDateTimeRu(n.sentAt)}` : ''}</strong>
@@ -130,7 +152,7 @@ export const NoteCard = forwardRef<
         </div>
       )}
 
-      {(canSend || canCancelSend) && !sending && (
+      {(canSend || canCancelSend || canDismissNote) && !sending && !dismissing && (
         <div className="note-card__actions">
           {canSend && (
             <button type="button" className="btn-send" onClick={() => setSending(true)}>
@@ -148,6 +170,17 @@ export const NoteCard = forwardRef<
             >
               <Undo2 size={14} />
               Отменить отправку
+            </button>
+          )}
+          {canDismissNote && (
+            <button
+              type="button"
+              className="btn-dismiss"
+              title="Замечание уйдёт в архив со статусом «Отклонено». Исправлять его не нужно."
+              onClick={() => setDismissing(true)}
+            >
+              <Ban size={14} />
+              Не исправлять
             </button>
           )}
         </div>
@@ -188,7 +221,41 @@ export const NoteCard = forwardRef<
         </div>
       )}
 
-      {(canConfirm || (inArchive && canReturn)) && !returning && (
+      {dismissing && (
+        <div className="note-card__return-form note-card__send-form">
+          <label htmlFor={`dis-${n.id}`}>Почему исправлять не надо (необязательно)</label>
+          <textarea
+            id={`dis-${n.id}`}
+            rows={3}
+            value={dismissComment}
+            maxLength={600}
+            autoFocus
+            onChange={(e) => setDismissComment(e.target.value)}
+            placeholder="Например: это уже неактуально, рутину убрали"
+          />
+          <p className="note-card__hint">
+            Статус станет «Отклонено», замечание уйдёт в архив. В git это попадёт по кнопке «Сохранить в git».
+          </p>
+          <div className="note-card__actions">
+            <button type="button" className="btn-dismiss btn-dismiss--primary" onClick={submitDismiss}>
+              <Ban size={14} />
+              Не исправлять
+            </button>
+            <button
+              type="button"
+              className="btn-ghost"
+              onClick={() => {
+                setDismissing(false);
+                setDismissComment('');
+              }}
+            >
+              Отмена
+            </button>
+          </div>
+        </div>
+      )}
+
+      {(canConfirm || (inArchive && canReturn) || (inArchive && canRestore)) && !returning && !dismissing && (
         <div className="note-card__actions">
           {canConfirm && (
             <button
@@ -208,6 +275,17 @@ export const NoteCard = forwardRef<
             >
               <RotateCcw size={14} />
               {inArchive ? 'Вернуть в работу' : 'Не исправлено, вернуть'}
+            </button>
+          )}
+          {canRestore && (
+            <button
+              type="button"
+              className="btn-send"
+              title="Вернуть статус «Новое». Поля отклонения и отправки снимутся."
+              onClick={() => addAction('restore', n.id)}
+            >
+              <Undo2 size={14} />
+              Вернуть
             </button>
           )}
         </div>
@@ -272,6 +350,9 @@ export const NoteCard = forwardRef<
             <> · отклонено {formatDateRu(n.resolvedAt)}</>
           )}
           {n.confirmedAt && <> · подтверждено {formatDateRu(n.confirmedAt)}</>}
+          {n.dismissedAt && n.status === 'dismissed' && (
+            <> · отклонено {formatDateTimeRu(n.dismissedAt)}</>
+          )}
           {rep && (
             <>
               {' · '}

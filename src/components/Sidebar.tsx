@@ -96,7 +96,7 @@ export function Sidebar() {
           >
             <Archive size={18} />
             <span>Архив замечаний</span>
-            <span className="nav-link__count">{counts.confirmed}</span>
+            <span className="nav-link__count">{counts.confirmed + counts.dismissed}</span>
           </NavLink>
         </li>
       </ul>
