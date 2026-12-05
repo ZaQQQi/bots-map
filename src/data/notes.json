@@ -23,10 +23,14 @@
       "routineId": "r_nach_inactivity",
       "type": "improvement",
       "severity": "medium",
-      "status": "new",
+      "status": "dismissed",
       "title": "Расписание check-in не проверено",
       "text": "Рутина «Напоминание при бездействии» сработала 28.11 и написала Di про Black Friday, но её расписание и статус не проверены: Начальника не называет её среди включённых. Проверить и записать расписание.",
-      "resolvedAt": null
+      "resolvedAt": null,
+      "dismissedAt": "2026-12-05T03:39:19+03:00",
+      "appliedActions": [
+        "a-mx9oq9x9xh7r"
+      ]
     },
     {
       "id": "n-003",
@@ -51,10 +55,14 @@
       "routineId": "r_nach_journal_recon",
       "type": "risk",
       "severity": "medium",
-      "status": "new",
+      "status": "dismissed",
       "title": "Нельзя возобновлять сверку журнала",
       "text": "Рутина «Сверка сделок журнала с графиками (старый поток)» на паузе и передана OpenMarket BOT. Если её включить, будет двойная сверка.",
-      "resolvedAt": null
+      "resolvedAt": null,
+      "dismissedAt": "2026-12-05T03:39:32+03:00",
+      "appliedActions": [
+        "a-mx9oqk2gtz9h"
+      ]
     },
     {
       "id": "n-005",
@@ -63,10 +71,14 @@
       "routineId": "r_pochta_gmail",
       "type": "suggestion",
       "severity": "low",
-      "status": "new",
+      "status": "dismissed",
       "title": "Почта: при возобновлении перевести на события",
       "text": "Рутина «Gmail: сводки новых писем» опрашивает ящик каждые 30 минут с 08:00 до 22:36 и сейчас на паузе с 01.11. По записи в данных рутины: если включать снова, лучше по событию, а не опросом.",
-      "resolvedAt": null
+      "resolvedAt": null,
+      "dismissedAt": "2026-12-05T03:40:32+03:00",
+      "appliedActions": [
+        "a-mx9oru6oyxqp"
+      ]
     },
     {
       "id": "n-006",
@@ -75,10 +87,14 @@
       "routineId": null,
       "type": "suggestion",
       "severity": "low",
-      "status": "new",
+      "status": "dismissed",
       "title": "Простаивающие боты без рутин",
       "text": "«Индикаторы» (последняя активность 08.11) и «График» (09.11) простаивают, рутин у них нет. У «X слежения» все 4 рутины на паузе с 23.10, у «Почты» обе на паузе с 01.11. Решить, что оставить, а что убрать с карты.",
-      "resolvedAt": null
+      "resolvedAt": null,
+      "dismissedAt": "2026-12-05T03:40:39+03:00",
+      "appliedActions": [
+        "a-mx9orzm5d7sj"
+      ]
     },
     {
       "id": "n-007",
@@ -215,15 +231,17 @@
       "routineId": "r_wallet_trade",
       "type": "error",
       "severity": "medium",
-      "status": "fixed",
+      "status": "confirmed",
       "title": "Гонка двух путей обработки поста: отчёт по посту 9424 пришёл Di дважды",
       "text": "Открытая дыра из четвергового отчёта Wallet 03.12. 09:33 пост 9423 обработали оба пути (watcher и pc-journal): второй запуск поймал дубль до торговли, двойных ордеров нет. 16:05 пост 9424 снова обработали два параллельных запуска, и оба отправили отчёт в Telegram. Причина: отметка watcher появляется позже, чем pcj_ingest проверяет «новый». Предложение Wallet: атомарная отметка «в работе» в pcj_ingest сразу при new. Не исправлено, на рассмотрение. Исправлено ботом Wallet 04.12 (проверено 23:36): pcj_ingest new под блокировкой сразу ставит атомарную отметку «в работе» (тест: 10 одновременных запусков, взял 1, остальные 9 пропущены); вотчер в режиме dispatch_only больше не будит рутину, резерв через ilya_backup_dispatch.py спустя 15 минут; рутина разбирает только посты из вывода pcj_ingest new. На боевом посте новая схема ещё не срабатывала.",
       "resolvedAt": "2026-12-04",
       "sentAt": "2026-12-04T22:10:07+03:00",
       "appliedActions": [
-        "a-mx9cyxeubazl"
+        "a-mx9cyxeubazl",
+        "a-mx9g668ir9y6"
       ],
-      "dispatchedAt": "2026-12-04T23:37:00+03:00"
+      "dispatchedAt": "2026-12-04T23:37:00+03:00",
+      "confirmedAt": "2026-12-04"
     },
     {
       "id": "n-016",
