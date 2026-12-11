@@ -85,7 +85,12 @@ export function ArchiveView() {
         if (botParam !== 'all' && botParam !== 'general' && n.botId !== botParam) return false;
         if (kind !== 'all' && n.status !== kind) return false;
         if (from && archiveDate(n) < from) return false;
-        if (needle && !`${n.title} ${n.text} ${n.fixNote ?? ''} ${n.dismissReason ?? ''}`.toLowerCase().includes(needle)) return false;
+        if (
+          needle &&
+          !`${n.title} ${n.text} ${n.fixNote ?? ''} ${n.dismissReason ?? ''} ${
+            n.proposals?.map((proposal) => proposal.text).join(' ') ?? ''
+          }`.toLowerCase().includes(needle)
+        ) return false;
         return true;
       })
       .sort(

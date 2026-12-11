@@ -116,7 +116,12 @@ function newId(): string {
 /** Нажатие кнопки (только десктоп). */
 export type ActionKind = ConfirmAction['action'];
 
-export function addAction(kind: ActionKind, noteId: string, comment?: string): ConfirmAction {
+export function addAction(
+  kind: ActionKind,
+  noteId: string,
+  comment?: string,
+  chosen?: number[],
+): ConfirmAction {
   const { at, date } = nowStamp();
   const action: ConfirmAction = {
     id: newId(),
@@ -128,6 +133,7 @@ export function addAction(kind: ActionKind, noteId: string, comment?: string): C
     ...((kind === 'send' || kind === 'dismiss') && (comment ?? '').trim()
       ? { comment: (comment ?? '').trim() }
       : {}),
+    ...(kind === 'send' && chosen && chosen.length > 0 ? { chosen } : {}),
   };
   undoable = action;
   undoGroup = [action];

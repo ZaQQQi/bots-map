@@ -9,6 +9,7 @@ export interface ConfirmAction {
   /** Локальная дата нажатия, YYYY-MM-DD */
   date: string;
   comment?: string | null;
+  chosen?: number[];
 }
 
 export interface ConfirmationsFile {

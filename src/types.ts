@@ -181,6 +181,13 @@ export interface NoteReturn {
   actionId?: string;
 }
 
+export interface NoteProposal {
+  /** Текст варианта решения, 1–400 символов */
+  text: string;
+  /** Бот рекомендует этот вариант; не более одного на замечание */
+  recommended?: boolean;
+}
+
 export interface Note {
   /** n-001, n-002 ... */
   id: string;
@@ -199,6 +206,10 @@ export interface Note {
   resolvedAt: string | null;
   /** Что именно сделано для исправления (необязательно) */
   fixNote?: string;
+  /** Варианты решения, предложенные ботом */
+  proposals?: NoteProposal[];
+  /** Номера вариантов, выбранных Di при отправке на исправление */
+  chosenProposals?: number[];
   /** Дата подтверждения Di; только у confirmed */
   confirmedAt?: string | null;
   /** Возвраты «Не исправлено, вернуть» с комментариями */

@@ -214,6 +214,7 @@ export function NotesView() {
 /** Маленький диалог «Отправить все новые»: необязательный общий комментарий. */
 function SendAllDialog({ notes, onClose }: { notes: Note[]; onClose: () => void }) {
   const [comment, setComment] = useState('');
+  const notesWithProposals = notes.filter((note) => note.proposals && note.proposals.length > 0).length;
   const recipients = useMemo(() => {
     const m = new Map<string, number>();
     for (const n of notes) {
@@ -240,6 +241,12 @@ function SendAllDialog({ notes, onClose }: { notes: Note[]; onClose: () => void 
           <br />
           Адресаты — {recipients.join(', ')}. Общие замечания уходят Начальнику.
         </p>
+        {notesWithProposals > 0 && (
+          <p className="note-card__hint">
+            У {notesWithProposals} из {notes.length} выбранных замечаний есть варианты; боту уйдут все варианты,
+            выбрать можно только на карточке замечания.
+          </p>
+        )}
         <label className="pin-field">
           <span>Общий комментарий для ботов (необязательно)</span>
           <textarea rows={3} maxLength={600} value={comment} onChange={(e) => setComment(e.target.value)} />

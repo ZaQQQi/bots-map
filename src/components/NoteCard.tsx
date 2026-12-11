@@ -15,7 +15,7 @@ import {
   noteRecipientId,
   reportForNote,
 } from '../lib/journal';
-import type { Note } from '../types';
+import type { Note, NoteProposal } from '../types';
 import { NodeAvatar } from './NodeAvatar';
 
 /** Карточка замечания: общая для списка «Замечания» и «Архива замечаний» */
@@ -29,12 +29,15 @@ export const NoteCard = forwardRef<
   const [comment, setComment] = useState('');
   const [sending, setSending] = useState(false);
   const [sendComment, setSendComment] = useState('');
+  const [selectedProposalNumbers, setSelectedProposalNumbers] = useState<number[]>([]);
   const [dismissing, setDismissing] = useState(false);
   const [dismissComment, setDismissComment] = useState('');
   const bot = n.botId ? getNode(n.botId) : undefined;
   const routine = n.routineId ? getRoutine(n.routineId) : undefined;
   const rep = reportForNote(n.id);
   const lastReturn = n.returns && n.returns.length > 0 ? n.returns[n.returns.length - 1] : undefined;
+  const proposals = n.proposals ?? [];
+  const closed = n.status === 'confirmed' || n.status === 'dismissed' || n.status === 'rejected';
 
   function openBot(botId: string) {
     setPendingSelectNodeId(botId);
@@ -63,9 +66,17 @@ export const NoteCard = forwardRef<
   const recipient = getNode(noteRecipientId(n));
 
   function submitSend() {
-    addAction('send', n.id, sendComment);
+    addAction('send', n.id, sendComment, selectedProposalNumbers);
     setSending(false);
     setSendComment('');
+    setSelectedProposalNumbers([]);
+  }
+
+  function beginSend() {
+    setSelectedProposalNumbers(
+      proposals.flatMap((proposal, index) => (proposal.recommended ? [index + 1] : [])),
+    );
+    setSending(true);
   }
 
   function submitDismiss() {
@@ -100,6 +111,20 @@ export const NoteCard = forwardRef<
       </div>
       <h3 className="note-card__title">{n.title}</h3>
       <p className="note-card__text">{n.text}</p>
+
+      {proposals.length > 0 && (
+        closed ? (
+          <details className="note-card__proposals note-card__proposals--closed">
+            <summary>Предлагаемые решения ({proposals.length})</summary>
+            <ProposalList proposals={proposals} chosenProposals={n.chosenProposals} />
+          </details>
+        ) : (
+          <section className="note-card__proposals" aria-label="Предлагаемые решения">
+            <h4>Предлагаемые решения</h4>
+            <ProposalList proposals={proposals} chosenProposals={n.chosenProposals} />
+          </section>
+        )
+      )}
 
       {n.fixNote && (
         <div className="note-card__fix">
@@ -149,13 +174,27 @@ export const NoteCard = forwardRef<
               <strong>Комментарий Di:</strong> {n.fixRequest}
             </div>
           )}
+          {proposals.length > 0 && (
+            <div className="note-card__sent-comment">
+              {n.chosenProposals?.length ? (
+                <>
+                  <strong>Выбрано:</strong>{' '}
+                  {n.chosenProposals
+                    .map((number) => `вариант ${number} — ${proposals[number - 1]?.text ?? ''}`)
+                    .join('; ')}
+                </>
+              ) : (
+                <strong>Вариант не выбран: бот решает сам</strong>
+              )}
+            </div>
+          )}
         </div>
       )}
 
       {(canSend || canCancelSend || canDismissNote) && !sending && !dismissing && (
         <div className="note-card__actions">
           {canSend && (
-            <button type="button" className="btn-send" onClick={() => setSending(true)}>
+            <button type="button" className="btn-send" onClick={beginSend}>
               <Send size={14} />
               Отправить на исправление
               {recipient && !n.botId && <span className="btn-send__to">→ {recipient.title}</span>}
@@ -187,6 +226,36 @@ export const NoteCard = forwardRef<
       )}
       {sending && (
         <div className="note-card__return-form note-card__send-form">
+          {proposals.length > 0 && (
+            <fieldset className="note-card__proposal-choices">
+              <legend>Какой вариант отправить боту</legend>
+              {proposals.map((proposal, index) => {
+                const number = index + 1;
+                return (
+                  <label key={number} className="note-card__proposal-choice">
+                    <input
+                      type="checkbox"
+                      checked={selectedProposalNumbers.includes(number)}
+                      onChange={(event) => {
+                        setSelectedProposalNumbers((selected) => (
+                          event.target.checked
+                            ? [...selected, number].sort((a, b) => a - b)
+                            : selected.filter((item) => item !== number)
+                        ));
+                      }}
+                    />
+                    <span>{`№${number}. ${proposal.text}`}</span>
+                    {proposal.recommended && <span className="note-card__proposal-recommended">Рекомендует бот</span>}
+                  </label>
+                );
+              })}
+              <p className="note-card__hint">
+                {selectedProposalNumbers.length > 0
+                  ? 'Выбранные варианты будут переданы боту как выбор Di.'
+                  : 'Ничего не отмечено — бот получит все варианты и решит сам.'}
+              </p>
+            </fieldset>
+          )}
           <label htmlFor={`send-${n.id}`}>
             Комментарий для бота{recipient ? ` «${recipient.title}»` : ''} (необязательно)
           </label>
@@ -213,6 +282,7 @@ export const NoteCard = forwardRef<
               onClick={() => {
                 setSending(false);
                 setSendComment('');
+                setSelectedProposalNumbers([]);
               }}
             >
               Отмена
@@ -364,3 +434,27 @@ export const NoteCard = forwardRef<
     </article>
   );
 });
+
+function ProposalList({
+  proposals,
+  chosenProposals = [],
+}: {
+  proposals: NoteProposal[];
+  chosenProposals?: number[];
+}) {
+  const List = proposals.length === 1 ? 'ul' : 'ol';
+  return (
+    <List className="note-card__proposal-list">
+      {proposals.map((proposal, index) => (
+        <li
+          key={index}
+          className={chosenProposals.includes(index + 1) ? 'note-card__proposal--chosen' : undefined}
+        >
+          <span>{proposal.text}</span>
+          {proposal.recommended && <span className="note-card__proposal-recommended">Рекомендует бот</span>}
+          {chosenProposals.includes(index + 1) && <span className="note-card__proposal-selected">Выбрано Di</span>}
+        </li>
+      ))}
+    </List>
+  );
+}

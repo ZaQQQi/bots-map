@@ -50,6 +50,20 @@ export function actionShapeError(a) {
   if (!ACTION_KINDS.includes(a.action)) return `action должен быть ${ACTION_KINDS.join(' или ')}`;
   if (typeof a.at !== 'string' || !AT_RE.test(a.at)) return 'at — дата и время ISO';
   if (typeof a.date !== 'string' || !DATE_RE.test(a.date)) return 'date — дата YYYY-MM-DD';
+  if (Object.prototype.hasOwnProperty.call(a, 'chosen')) {
+    if (a.action !== 'send') return 'chosen допускается только для действия send';
+    if (!Array.isArray(a.chosen) || a.chosen.length > 6) {
+      return 'chosen должен быть массивом не более чем из 6 номеров';
+    }
+    const chosen = new Set();
+    for (const number of a.chosen) {
+      if (!Number.isInteger(number) || number < 1 || number > 20) {
+        return 'chosen должен содержать целые номера от 1 до 20';
+      }
+      if (chosen.has(number)) return 'chosen не должен содержать повторяющиеся номера';
+      chosen.add(number);
+    }
+  }
   if (a.action === 'return') {
     if (typeof a.comment !== 'string' || !a.comment.trim()) return 'для return нужен непустой comment';
     if (a.comment.length > 600) return 'comment длиннее 600 символов';
@@ -117,12 +131,25 @@ export function applyAction(note, action) {
         reason: `отправить на исправление можно только «Новое» или «В работе», сейчас «${note.status}»`,
       };
     }
+    if (action.chosen !== undefined && !Array.isArray(action.chosen)) {
+      return { ok: false, reason: 'выбранные варианты должны быть массивом номеров' };
+    }
+    const chosen = action.chosen ?? [];
+    if (chosen.length > 0) {
+      if (!Array.isArray(note.proposals) || chosen.some(
+        (number) => !Number.isInteger(number) || number < 1 || number > note.proposals.length,
+      )) {
+        return { ok: false, reason: 'номер выбранного варианта не найден среди предложений замечания' };
+      }
+    }
     const next = {
       ...note,
       status: 'sent',
       sentAt: action.at,
       appliedActions: [...(note.appliedActions ?? []), action.id],
     };
+    if (chosen.length > 0) next.chosenProposals = [...new Set(chosen)].sort((a, b) => a - b);
+    else delete next.chosenProposals;
     const comment = (action.comment ?? '').trim();
     if (comment) next.fixRequest = comment;
     else delete next.fixRequest;
@@ -143,6 +170,7 @@ export function applyAction(note, action) {
     };
     delete next.sentAt;
     delete next.fixRequest;
+    delete next.chosenProposals;
     return { ok: true, note: next };
   }
   if (action.action === 'dismiss') {
@@ -177,6 +205,7 @@ export function applyAction(note, action) {
     delete next.sentAt;
     delete next.dispatchedAt;
     delete next.fixRequest;
+    delete next.chosenProposals;
     return { ok: true, note: next };
   }
   if (action.action === 'confirm') {

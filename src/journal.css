@@ -240,6 +240,93 @@
   font-size: 13px;
 }
 
+.note-card__proposals {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid #60a5fa;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  min-width: 0;
+}
+
+.note-card__proposals h4,
+.note-card__proposals summary {
+  margin: 0;
+  color: #bfdbfe;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.note-card__proposals summary {
+  cursor: pointer;
+}
+
+.note-card__proposal-list {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding-left: 22px;
+}
+
+.note-card__proposal-list li {
+  padding-left: 3px;
+  overflow-wrap: anywhere;
+}
+
+.note-card__proposal--chosen {
+  color: #86efac;
+}
+
+.note-card__proposal-recommended,
+.note-card__proposal-selected {
+  display: inline-block;
+  margin: 4px 0 0 6px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  white-space: normal;
+}
+
+.note-card__proposal-recommended {
+  background: rgba(96, 165, 250, 0.16);
+  color: #93c5fd;
+}
+
+.note-card__proposal-selected {
+  background: rgba(74, 222, 128, 0.14);
+  color: #86efac;
+}
+
+.note-card__proposal-choices {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  margin: 0 0 10px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.note-card__proposal-choices legend {
+  padding: 0 4px;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.note-card__proposal-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+}
+
+.note-card__proposal-choice input {
+  flex: 0 0 auto;
+  margin-top: 3px;
+}
+
 .note-card__foot {
   margin-top: auto;
   padding-top: 8px;

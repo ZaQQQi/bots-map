@@ -360,6 +360,51 @@ for (const n of notes) {
     }
   }
   if (n.fixNote !== undefined) checkNonEmptyString(n.fixNote, `${w}: fixNote`, 600);
+  if (n.proposals !== undefined) {
+    if (!Array.isArray(n.proposals) || n.proposals.length < 1 || n.proposals.length > 6) {
+      fail(`${w}: proposals должен быть массивом из 1–6 вариантов (или поле нужно убрать)`);
+    }
+    const proposalTexts = new Set();
+    let recommendedCount = 0;
+    for (const [i, proposal] of n.proposals.entries()) {
+      const pw = `${w}: proposals[${i}]`;
+      if (!proposal || typeof proposal !== 'object' || Array.isArray(proposal)) {
+        fail(`${pw}: нужен объект варианта`);
+      }
+      const keys = Object.keys(proposal);
+      if (keys.some((key) => key !== 'text' && key !== 'recommended')) {
+        fail(`${pw}: допустимы только ключи text и recommended`);
+      }
+      checkNonEmptyString(proposal.text, `${pw}: text`, 400);
+      if (proposal.recommended !== undefined && typeof proposal.recommended !== 'boolean') {
+        fail(`${pw}: recommended должен быть boolean`);
+      }
+      if (proposal.recommended === true) recommendedCount += 1;
+      const normalizedText = proposal.text.trim().toLocaleLowerCase('ru');
+      if (proposalTexts.has(normalizedText)) fail(`${pw}: текст варианта повторяется`);
+      proposalTexts.add(normalizedText);
+    }
+    if (recommendedCount > 1) fail(`${w}: recommended: true допустим только у одного варианта`);
+  }
+  if (n.chosenProposals !== undefined) {
+    if (!Array.isArray(n.chosenProposals) || n.chosenProposals.length === 0) {
+      fail(`${w}: chosenProposals должен быть непустым массивом`);
+    }
+    if (!Array.isArray(n.proposals)) {
+      fail(`${w}: chosenProposals требует массив proposals`);
+    }
+    if (n.status === 'new') fail(`${w}: chosenProposals недопустим у замечания со статусом new`);
+    let previousChoice = 0;
+    for (const choice of n.chosenProposals) {
+      if (!Number.isInteger(choice) || choice < 1 || choice > n.proposals.length) {
+        fail(`${w}: chosenProposals содержит номер вне диапазона 1–${n.proposals.length}`);
+      }
+      if (choice <= previousChoice) {
+        fail(`${w}: chosenProposals должен содержать уникальные номера по возрастанию`);
+      }
+      previousChoice = choice;
+    }
+  }
   // отправка на исправление (десктоп): sent / sentAt / dispatchedAt / fixRequest
   const sentAt = n.sentAt ?? null;
   const dispatchedAt = n.dispatchedAt ?? null;
