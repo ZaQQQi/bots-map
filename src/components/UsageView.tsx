@@ -1,59 +1,82 @@
-import { useMemo, useState } from 'react';
-import { formatPeriodRu } from '../lib/dates';
-import { usageWeeks } from '../lib/usage';
-import type { UsageItem } from '../types';
+import { useState } from 'react';
+import {
+  formatUsageDateTimeMinsk,
+  formatUsageDayRu,
+  formatUsageWeekRu,
+  parseUsageWeek,
+  usageWeeks,
+} from '../lib/usage';
+import type { UsagePct, UsageWeek } from '../types';
 import { JournalHeader } from './JournalHeader';
 
-function itemKey(item: UsageItem): string {
-  return item.botId ?? item.label.toLocaleLowerCase('ru');
+const numberFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
+const usdFormat = new Intl.NumberFormat('ru-RU', {
+  style: 'currency',
+  currency: 'USD',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+function formatPercent(value: UsagePct): string {
+  if (typeof value === 'string') {
+    return /^<\s*\d+(?:[.,]\d+)?$/.test(value) ? `${value}%` : value;
+  }
+  return `${numberFormat.format(value)}%`;
 }
 
-function formatPercent(value: number | undefined): string {
-  if (value === undefined) return '—';
-  return `${new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 }).format(value)}%`;
+function formatCount(value: UsagePct): string {
+  return typeof value === 'string' ? value : numberFormat.format(value);
 }
 
-function formatDelta(current: number, previous: number): string {
+function formatPercentageDelta(current: UsagePct, previous: UsagePct): string {
+  if (typeof current !== 'number' || typeof previous !== 'number') return '—';
   const delta = current - previous;
-  const formatted = new Intl.NumberFormat('ru-RU', {
-    maximumFractionDigits: 1,
-  }).format(Math.abs(delta));
-  if (delta === 0) return 'без изменений';
-  return `${delta > 0 ? '+' : '−'}${formatted} п. п.`;
+  const sign = delta > 0 ? '+' : delta < 0 ? '−' : '';
+  return `${sign}${numberFormat.format(Math.abs(delta))} п. п. к прошлой неделе`;
+}
+
+function formatCreditsDelta(current: number, previous: number): string {
+  const delta = current - previous;
+  if (delta === 0) return `0,00 $ к прошлой неделе`;
+  const sign = delta > 0 ? '+' : '−';
+  return `${sign}${usdFormat.format(Math.abs(delta))} к прошлой неделе`;
+}
+
+function formatWeekRange(week: UsageWeek): string {
+  const dates = parseUsageWeek(week.week);
+  return dates ? formatUsageWeekRu(week.week) : week.week;
+}
+
+function weekSelectLabel(week: UsageWeek): string {
+  return formatWeekRange(week);
+}
+
+type ComparisonProps =
+  | { current: UsagePct; previous: UsagePct | undefined; kind: 'percentage' }
+  | { current: number; previous: number | undefined; kind: 'credits' };
+
+function Comparison({ current, previous, kind }: ComparisonProps) {
+  if (previous === undefined) return <span className="usage-comparison">—</span>;
+  const text =
+    kind === 'credits'
+      ? formatCreditsDelta(current, previous)
+      : formatPercentageDelta(current, previous);
+  return <span className="usage-comparison">{text}</span>;
 }
 
 export function UsageView() {
-  const [selectedId, setSelectedId] = useState(usageWeeks[0]?.id ?? '');
-  const week = usageWeeks.find((item) => item.id === selectedId) ?? usageWeeks[0];
+  const [selectedWeek, setSelectedWeek] = useState(usageWeeks[0]?.week ?? '');
+  const week = usageWeeks.find((item) => item.week === selectedWeek) ?? usageWeeks[0];
   const weekIndex = week ? usageWeeks.indexOf(week) : -1;
   const previousWeek = weekIndex >= 0 ? usageWeeks[weekIndex + 1] : undefined;
-  const rows = useMemo(() => {
-    if (!week) return [];
-    const currentItems = new Map(week.items.map((item) => [itemKey(item), item]));
-    const previousItems = new Map(
-      (previousWeek?.items ?? []).map((item) => [itemKey(item), item]),
-    );
-    const keys = new Set([...currentItems.keys(), ...previousItems.keys()]);
-
-    return [...keys]
-      .map((key) => ({
-        key,
-        current: currentItems.get(key),
-        previous: previousItems.get(key),
-      }))
-      .sort(
-        (a, b) =>
-          (b.current?.percent ?? -1) - (a.current?.percent ?? -1) ||
-          (b.previous?.percent ?? -1) - (a.previous?.percent ?? -1),
-      );
-  }, [week, previousWeek]);
+  const previousBots = new Map((previousWeek?.byBot ?? []).map((bot) => [bot.bot, bot]));
 
   if (!week) {
     return (
       <>
         <JournalHeader
           title="Расход лимита"
-          desc="Еженедельная расшифровка расхода Grok Bot по ботам."
+          desc="Еженедельные снимки расхода Grok Bot и общего лимита."
         />
         <div className="page-scroll">
           <div className="empty-state">Истории расхода пока нет.</div>
@@ -62,107 +85,197 @@ export function UsageView() {
     );
   }
 
-  const total = week.items.reduce((sum, item) => sum + item.percent, 0);
+  const days = Object.entries(week.byDayUtc).sort(([a], [b]) => a.localeCompare(b));
 
   return (
     <>
       <JournalHeader
         title="Расход лимита"
-        desc="Доли расхода Grok Bot по ботам. Лимит сбрасывается по пятницам около 18:09 (Минск)."
+        desc={`Период: ${formatWeekRange(week)}`}
       >
         <div className="usage-nav">
           <label htmlFor="usage-week">Неделя</label>
           <select
             id="usage-week"
             className="filter-select"
-            value={week.id}
-            onChange={(event) => setSelectedId(event.target.value)}
+            value={week.week}
+            onChange={(event) => setSelectedWeek(event.target.value)}
           >
             {usageWeeks.map((item) => (
-              <option key={item.id} value={item.id}>
-                {formatPeriodRu(item.periodFrom, item.periodTo)}
+              <option key={item.week} value={item.week}>
+                {weekSelectLabel(item)}
               </option>
             ))}
           </select>
-          <span className="muted">Снимков: {usageWeeks.length}</span>
         </div>
       </JournalHeader>
-      <div className="page-scroll">
-        <div className="usage-summary">
-          <div className="report-total">
-            <div className="value">{formatPercent(total)}</div>
-            <div className="label">Сумма учтённых долей</div>
-          </div>
-          <div className="report-total">
-            <div className="value">{week.items.length}</div>
-            <div className="label">Ботов в расшифровке</div>
-          </div>
-          <div className="report-total">
-            <div className="value">
-              {previousWeek
-                ? formatPeriodRu(previousWeek.periodFrom, previousWeek.periodTo)
-                : 'Нет'}
-            </div>
-            <div className="label">Неделя для сравнения</div>
-          </div>
-        </div>
 
-        <section className="usage-breakdown" aria-label="Расход по ботам">
-          <div className="usage-breakdown__head">
-            <h3>Доли расхода по ботам</h3>
-            {previousWeek && (
-              <span className="muted">
-                Сравнение с {formatPeriodRu(previousWeek.periodFrom, previousWeek.periodTo)}
-              </span>
+      <div className="page-scroll">
+        <section className="usage-overview" aria-label="Использование лимита">
+          <div className="usage-limit">
+            <div className="usage-limit__title">
+              <h3>Использование лимита</h3>
+              <strong>{formatPercent(week.limitUsedPct)}</strong>
+            </div>
+            <div
+              className="usage-bar__track usage-limit__track"
+              role="progressbar"
+              aria-label={`Израсходовано ${formatPercent(week.limitUsedPct)} лимита`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={week.limitUsedPct}
+            >
+              <span className="usage-bar__fill" style={{ width: `${week.limitUsedPct}%` }} />
+            </div>
+            <div className="usage-limit__title usage-limit__title--grok">
+              <span>Доля Grok Bot</span>
+              <strong>{formatPercent(week.grokBotUsedPct)}</strong>
+            </div>
+            <div
+              className="usage-bar__track usage-limit__track usage-limit__track--grok"
+              role="progressbar"
+              aria-label={`Доля Grok Bot ${formatPercent(week.grokBotUsedPct)}`}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-valuenow={week.grokBotUsedPct}
+            >
+              <span className="usage-bar__fill" style={{ width: `${week.grokBotUsedPct}%` }} />
+            </div>
+            <p className="usage-limit__summary">
+              Израсходовано {formatPercent(week.limitUsedPct)} лимита, из них Grok Bot{' '}
+              {formatPercent(week.grokBotUsedPct)}
+            </p>
+            {week.sharedWithCursor && (
+              <p className="usage-shared">Лимит общий с Cursor</p>
             )}
           </div>
-          {rows.map(({ key, current, previous }) => {
-            const label = current?.label ?? previous?.label ?? key;
-            return (
-              <article className="usage-row" key={key}>
-                <h4>{label}</h4>
-                <div className="usage-row__metrics">
-                  <UsageBar label="Эта неделя" value={current?.percent} />
-                  {previousWeek && (
-                    <UsageBar label="Прошлая неделя" value={previous?.percent} />
-                  )}
-                </div>
-                <div className="usage-row__change">
-                  {current && previous
-                    ? formatDelta(current.percent, previous.percent)
-                    : previousWeek
-                      ? 'Нет данных для сравнения'
-                      : 'Для сравнения нужна ещё одна неделя'}
-                </div>
-              </article>
-            );
-          })}
+
+          <div className="usage-credits">
+            <span className="usage-card__label">Остаток кредитов</span>
+            <strong>{usdFormat.format(week.creditsLeftUsd)}</strong>
+          </div>
         </section>
-        {week.note && <p className="usage-note">{week.note}</p>}
+
+        <section className="usage-period-meta" aria-label="Время снимка и сброса">
+          <div>
+            <span>Снимок</span>
+            <strong>{formatUsageDateTimeMinsk(week.takenAt)}</strong>
+          </div>
+          <div>
+            <span>Сброс лимита</span>
+            <strong>{formatUsageDateTimeMinsk(week.resetAt)}</strong>
+          </div>
+        </section>
+        <section className="usage-comparisons" aria-label="Сравнение с прошлой неделей">
+          <div>
+            <span>Изменение расхода лимита:</span>
+            <Comparison
+              current={week.limitUsedPct}
+              previous={previousWeek?.limitUsedPct}
+              kind="percentage"
+            />
+          </div>
+          <div>
+            <span>Изменение доли Grok Bot:</span>
+            <Comparison
+              current={week.grokBotUsedPct}
+              previous={previousWeek?.grokBotUsedPct}
+              kind="percentage"
+            />
+          </div>
+          <div>
+            <span>Изменение остатка кредитов:</span>
+            <Comparison
+              current={week.creditsLeftUsd}
+              previous={previousWeek?.creditsLeftUsd}
+              kind="credits"
+            />
+          </div>
+        </section>
+
+        {previousWeek ? (
+          <p className="usage-previous-label">
+            Изменения к прошлой неделе: {formatWeekRange(previousWeek)}
+          </p>
+        ) : (
+          <p className="usage-previous-label">
+            Прошлой недели в истории нет, сравнивать не с чем.
+          </p>
+        )}
+
+        <section className="usage-section" aria-label="Расход по дням">
+          <div className="usage-section__head">
+            <h3>Расход по дням</h3>
+            <span className="muted">дни по UTC</span>
+          </div>
+          <div className="usage-days">
+            {days.map(([date, value]) => (
+              <div className="usage-day" key={date}>
+                <strong className="usage-day__value">{formatPercent(value)}</strong>
+                <div className="usage-day__chart">
+                  <span className="usage-day__fill" style={{ height: `${value}%` }} />
+                </div>
+                <span className="usage-day__date">{formatUsageDayRu(date)}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section className="usage-section" aria-label="Расход по ботам">
+          <div className="usage-section__head">
+            <h3>Расход по ботам</h3>
+            <span className="muted">Доля за период</span>
+          </div>
+          <div className="usage-list">
+            {week.byBot.map((bot) => {
+              const prior = previousBots.get(bot.bot);
+              return (
+                <article className="usage-item" key={bot.bot}>
+                  <div className="usage-item__main">
+                    <strong>{bot.bot}</strong>
+                    <span>{formatPercent(bot.pct)}</span>
+                  </div>
+                  <div className="usage-item__breakdown">
+                    {bot.chats !== undefined && <span>чаты: {formatCount(bot.chats)}</span>}
+                    {bot.bot2bot !== undefined && (
+                      <span>переписка ботов: {formatCount(bot.bot2bot)}</span>
+                    )}
+                    {bot.routines !== undefined && (
+                      <span>рутины: {formatCount(bot.routines)}</span>
+                    )}
+                  </div>
+                  <Comparison
+                    current={bot.pct}
+                    previous={prior?.pct}
+                    kind="percentage"
+                  />
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        <section className="usage-section" aria-label="Расход по рутинам">
+          <div className="usage-section__head">
+            <h3>Расход по рутинам</h3>
+            <span className="muted">Доля за период</span>
+          </div>
+          <div className="usage-list">
+            {week.byRoutine.map((routine, index) => (
+              <article className="usage-item usage-item--routine" key={`${routine.routine}-${index}`}>
+                <strong>{routine.routine}</strong>
+                <span>{formatPercent(routine.pct)}</span>
+              </article>
+            ))}
+          </div>
+          <p className="usage-not-routines">
+            Не из рутин: {formatPercent(week.notFromRoutinePct)}
+          </p>
+        </section>
+
+        <p className="usage-note">{week.note}</p>
+        <p className="usage-cursor-note">Расход Cursor не входит.</p>
       </div>
     </>
-  );
-}
-
-function UsageBar({ label, value }: { label: string; value: number | undefined }) {
-  return (
-    <div className="usage-bar">
-      <div className="usage-bar__caption">
-        <span>{label}</span>
-        <strong>{formatPercent(value)}</strong>
-      </div>
-      <div
-        className="usage-bar__track"
-        role={value === undefined ? undefined : 'progressbar'}
-        aria-label={`${label}: ${formatPercent(value)}`}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={value}
-      >
-        {value !== undefined && (
-          <span className="usage-bar__fill" style={{ width: `${value}%` }} />
-        )}
-      </div>
-    </div>
   );
 }

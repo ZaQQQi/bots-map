@@ -4,7 +4,7 @@
 
 ## Что это
 
-Тёмная панель с левым меню, графом связей (React Flow) и таблицей рутин. Показывает, кто чем занят, какие задачи по расписанию работают или на паузе, и куда передаётся работа между ботами и сервисами. Раздел «Расход лимита» показывает недельные доли расхода Grok Bot по ботам и сравнивает соседние снимки.
+Тёмная панель с левым меню, графом связей (React Flow) и таблицей рутин. Показывает, кто чем занят, какие задачи по расписанию работают или на паузе, и куда передаётся работа между ботами и сервисами. Раздел «Расход лимита» показывает полные недельные снимки общего лимита, расхода Grok Bot, дней, ботов и рутин со сравнением недель.
 
 ## Разработка
 
@@ -26,7 +26,7 @@ npm run build
 
 `file:///D:/Progect/Bots%20Map/dist/index.html#/all`
 
-Маршруты: `#/all`, `#/trading`, `#/x`, `#/code`, `#/services`, `#/routines`, `#/reports` (отчёты), `#/reports/2026-12-02` (отчёт за дату), `#/notes` (замечания; фильтры в адресе: `?status=open|all|new|sent|in_progress|fixed|rejected`, архив ещё `?kind=all|confirmed|dismissed`, `?type=error|suggestion|improvement|risk`, `?bot=<id бота>|general`, `?id=n-001`), `#/archive` (архив замечаний: `?type=`, `?bot=`, `?period=all|7|30|month`, `?q=`).
+Маршруты: `#/all`, `#/trading`, `#/x`, `#/code`, `#/services`, `#/routines`, `#/reports` (отчёты), `#/reports/2026-12-02` (отчёт за дату), `#/usage` (полная история расхода лимита), `#/notes` (замечания; фильтры в адресе: `?status=open|all|new|sent|in_progress|fixed|rejected`, архив ещё `?kind=all|confirmed|dismissed`, `?type=error|suggestion|improvement|risk`, `?bot=<id бота>|general`, `?id=n-001`), `#/archive` (архив замечаний: `?type=`, `?bot=`, `?period=all|7|30|month`, `?q=`).
 
 ## Пять схем связей на графе
 

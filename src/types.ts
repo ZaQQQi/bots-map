@@ -294,17 +294,33 @@ export interface ReportsFile {
   reports: Report[];
 }
 
-export interface UsageItem {
-  botId?: string;
-  label: string;
-  percent: number;
+export type UsagePct = number | string;
+
+export interface UsageBot {
+  bot: string;
+  pct: UsagePct;
+  chats?: UsagePct;
+  bot2bot?: UsagePct;
+  routines?: UsagePct;
+}
+
+export interface UsageRoutine {
+  routine: string;
+  pct: UsagePct;
 }
 
 export interface UsageWeek {
-  id: string;
-  periodFrom: string;
-  periodTo: string;
-  items: UsageItem[];
+  week: string;
+  takenAt: string;
+  resetAt: string;
+  limitUsedPct: number;
+  grokBotUsedPct: number;
+  sharedWithCursor: boolean;
+  creditsLeftUsd: number;
+  byDayUtc: Record<string, number>;
+  byBot: UsageBot[];
+  byRoutine: UsageRoutine[];
+  notFromRoutinePct: UsagePct;
   note: string;
 }
 

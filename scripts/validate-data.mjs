@@ -505,35 +505,99 @@ for (const r of reports) {
 // --- расход лимита
 if (!Array.isArray(usageFile.json?.weeks)) fail('usage.json: нужен массив weeks');
 const usageWeeks = usageFile.json.weeks;
-checkDuplicates(usageWeeks, 'неделя расхода лимита', (week) => week.id);
+const usageWeekRe = /^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/;
+let previousUsageWeekStart;
+const usageWeekIds = new Set();
 
-for (const week of usageWeeks) {
-  const w = `неделя расхода лимита «${week.id}»`;
-  checkIsoDate(week.id, `${w}: id`);
-  if (week.id !== week.periodTo) fail(`${w}: id должен совпадать с periodTo`);
-  checkIsoDate(week.periodFrom, `${w}: periodFrom`);
-  checkIsoDate(week.periodTo, `${w}: periodTo`);
-  if (week.periodFrom > week.periodTo) fail(`${w}: periodFrom позже periodTo`);
-  if (week.periodTo > updatedAt) fail(`${w}: periodTo позже meta.updatedAt (${updatedAt})`);
-  if (!Array.isArray(week.items)) fail(`${w}: items должен быть массивом`);
-  checkDuplicates(week.items, `${w}: бот`, (item) => item.botId ?? item.label);
+function checkUsagePct(value, what) {
+  if (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100) {
+    return;
+  }
+  if (typeof value === 'string' && value.trim() && value.startsWith('<')) return;
+  fail(`${what}: нужна доля 0–100 или непустая строка с начальным «<»`);
+}
 
-  for (const item of week.items) {
-    const itemLabel = `${w}: ${item.label}`;
-    checkNonEmptyString(item.label, `${itemLabel}: label`, 140);
-    if (item.botId !== undefined && !nodeIds.has(item.botId)) {
-      fail(`${itemLabel}: botId «${item.botId}» не найден среди nodes`);
-    }
+for (const [index, week] of usageWeeks.entries()) {
+  const w = `usage.json: weeks[${index}]`;
+  if (!week || typeof week !== 'object' || Array.isArray(week)) {
+    fail(`${w}: нужен объект снимка`);
+  }
+  if (typeof week.week !== 'string' || !usageWeekRe.test(week.week)) {
+    fail(`${w}: week должен быть вида YYYY-MM-DD..YYYY-MM-DD`);
+  }
+  const [, weekStart, weekEnd] = usageWeekRe.exec(week.week);
+  checkIsoDate(weekStart, `${w}: начало week`);
+  checkIsoDate(weekEnd, `${w}: конец week`);
+  if (weekStart > weekEnd) fail(`${w}: начало week позже конца`);
+  if (usageWeekIds.has(week.week)) fail(`${w}: повторяется week «${week.week}»`);
+  usageWeekIds.add(week.week);
+  if (previousUsageWeekStart !== undefined && weekStart > previousUsageWeekStart) {
+    fail(`${w}: недели должны быть отсортированы от новых к старым`);
+  }
+  previousUsageWeekStart = weekStart;
+
+  checkIsoDateTime(week.takenAt, `${w}: takenAt`);
+  checkIsoDateTime(week.resetAt, `${w}: resetAt`);
+  for (const key of ['limitUsedPct', 'grokBotUsedPct']) {
     if (
-      typeof item.percent !== 'number' ||
-      !Number.isFinite(item.percent) ||
-      item.percent < 0 ||
-      item.percent > 100
+      typeof week[key] !== 'number' ||
+      !Number.isFinite(week[key]) ||
+      week[key] < 0 ||
+      week[key] > 100
     ) {
-      fail(`${itemLabel}: percent должен быть числом от 0 до 100`);
+      fail(`${w}: ${key} должен быть числом 0–100`);
+    }
+  }
+  if (typeof week.sharedWithCursor !== 'boolean') {
+    fail(`${w}: sharedWithCursor должен быть boolean`);
+  }
+  if (
+    typeof week.creditsLeftUsd !== 'number' ||
+    !Number.isFinite(week.creditsLeftUsd) ||
+    week.creditsLeftUsd < 0
+  ) {
+    fail(`${w}: creditsLeftUsd должен быть числом ≥ 0`);
+  }
+
+  if (!week.byDayUtc || typeof week.byDayUtc !== 'object' || Array.isArray(week.byDayUtc)) {
+    fail(`${w}: byDayUtc должен быть объектом дат и долей`);
+  }
+  for (const [date, pct] of Object.entries(week.byDayUtc)) {
+    checkIsoDate(date, `${w}: byDayUtc.${date}`);
+    if (date < weekStart || date > weekEnd) {
+      fail(`${w}: byDayUtc.${date} вне периода week`);
+    }
+    if (typeof pct !== 'number' || !Number.isFinite(pct) || pct < 0 || pct > 100) {
+      fail(`${w}: byDayUtc.${date} должен быть числом 0–100`);
     }
   }
 
+  if (!Array.isArray(week.byBot)) fail(`${w}: byBot должен быть массивом`);
+  const usageBotNames = new Set();
+  for (const [botIndex, bot] of week.byBot.entries()) {
+    const bw = `${w}: byBot[${botIndex}]`;
+    if (!bot || typeof bot !== 'object' || Array.isArray(bot)) {
+      fail(`${bw}: нужен объект бота`);
+    }
+    checkNonEmptyString(bot.bot, `${bw}: bot`, 140);
+    if (usageBotNames.has(bot.bot)) fail(`${bw}: повторяется бот «${bot.bot}»`);
+    usageBotNames.add(bot.bot);
+    checkUsagePct(bot.pct, `${bw}: pct`);
+    for (const key of ['chats', 'bot2bot', 'routines']) {
+      if (bot[key] !== undefined) checkUsagePct(bot[key], `${bw}: ${key}`);
+    }
+  }
+
+  if (!Array.isArray(week.byRoutine)) fail(`${w}: byRoutine должен быть массивом`);
+  for (const [routineIndex, routine] of week.byRoutine.entries()) {
+    const rw = `${w}: byRoutine[${routineIndex}]`;
+    if (!routine || typeof routine !== 'object' || Array.isArray(routine)) {
+      fail(`${rw}: нужен объект рутины`);
+    }
+    checkNonEmptyString(routine.routine, `${rw}: routine`, 200);
+    checkUsagePct(routine.pct, `${rw}: pct`);
+  }
+  checkUsagePct(week.notFromRoutinePct, `${w}: notFromRoutinePct`);
   if (typeof week.note !== 'string') fail(`${w}: note должен быть строкой`);
 }
 
