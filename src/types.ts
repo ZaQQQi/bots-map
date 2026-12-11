@@ -293,3 +293,21 @@ export interface Report {
 export interface ReportsFile {
   reports: Report[];
 }
+
+export interface UsageItem {
+  botId?: string;
+  label: string;
+  percent: number;
+}
+
+export interface UsageWeek {
+  id: string;
+  periodFrom: string;
+  periodTo: string;
+  items: UsageItem[];
+  note: string;
+}
+
+export interface UsageFile {
+  weeks: UsageWeek[];
+}

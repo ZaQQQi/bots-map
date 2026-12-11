@@ -1,0 +1,19 @@
+{
+  "weeks": [
+    {
+      "id": "2026-12-11",
+      "periodFrom": "2026-12-04",
+      "periodTo": "2026-12-11",
+      "items": [
+        { "botId": "zhurnal", "label": "Маня ВайбКодир Журнал", "percent": 35 },
+        { "botId": "nachalnika", "label": "Начальника", "percent": 23 },
+        { "botId": "openmarket_bot", "label": "OpenMarket BOT", "percent": 16 },
+        { "botId": "wallet", "label": "Wallet", "percent": 15 },
+        { "botId": "sprosilka", "label": "спросилка", "percent": 8 },
+        { "botId": "obzor", "label": "Обзор", "percent": 2 },
+        { "botId": "x_posty", "label": "X посты", "percent": 1 }
+      ],
+      "note": "Доли от расхода Grok Bot за неделю на утро 11.12, до сброса лимита в 18:09. Остальные боты (Маня ВайбКодир Боты, Почта, X слежение, Индикаторы, Маня ВайбКодир График) меньше 1% каждый, в список не включены."
+    }
+  ]
+}

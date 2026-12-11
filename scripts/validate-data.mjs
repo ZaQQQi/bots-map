@@ -286,9 +286,11 @@ function scanSecrets(text, fileName) {
 const botsText = readFileSync(dataPath, 'utf8');
 const reportsFile = readJson('reports.json');
 const notesFile = readJson('notes.json');
+const usageFile = readJson('usage.json');
 scanSecrets(botsText, 'bots.json');
 scanSecrets(reportsFile.text, 'reports.json');
 scanSecrets(notesFile.text, 'notes.json');
+scanSecrets(usageFile.text, 'usage.json');
 
 // --- meta.updatedAt
 const updatedAt = checkIsoDate(data.meta?.updatedAt, 'meta.updatedAt');
@@ -498,6 +500,41 @@ for (const r of reports) {
       if (!noteIds.has(id)) fail(`${w}: ${key} ссылается на неизвестное замечание «${id}»`);
     }
   }
+}
+
+// --- расход лимита
+if (!Array.isArray(usageFile.json?.weeks)) fail('usage.json: нужен массив weeks');
+const usageWeeks = usageFile.json.weeks;
+checkDuplicates(usageWeeks, 'неделя расхода лимита', (week) => week.id);
+
+for (const week of usageWeeks) {
+  const w = `неделя расхода лимита «${week.id}»`;
+  checkIsoDate(week.id, `${w}: id`);
+  if (week.id !== week.periodTo) fail(`${w}: id должен совпадать с periodTo`);
+  checkIsoDate(week.periodFrom, `${w}: periodFrom`);
+  checkIsoDate(week.periodTo, `${w}: periodTo`);
+  if (week.periodFrom > week.periodTo) fail(`${w}: periodFrom позже periodTo`);
+  if (week.periodTo > updatedAt) fail(`${w}: periodTo позже meta.updatedAt (${updatedAt})`);
+  if (!Array.isArray(week.items)) fail(`${w}: items должен быть массивом`);
+  checkDuplicates(week.items, `${w}: бот`, (item) => item.botId ?? item.label);
+
+  for (const item of week.items) {
+    const itemLabel = `${w}: ${item.label}`;
+    checkNonEmptyString(item.label, `${itemLabel}: label`, 140);
+    if (item.botId !== undefined && !nodeIds.has(item.botId)) {
+      fail(`${itemLabel}: botId «${item.botId}» не найден среди nodes`);
+    }
+    if (
+      typeof item.percent !== 'number' ||
+      !Number.isFinite(item.percent) ||
+      item.percent < 0 ||
+      item.percent > 100
+    ) {
+      fail(`${itemLabel}: percent должен быть числом от 0 до 100`);
+    }
+  }
+
+  if (typeof week.note !== 'string') fail(`${w}: note должен быть строкой`);
 }
 
 if (reports.length > 0) {

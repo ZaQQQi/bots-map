@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { Archive, ClipboardList, FileText, Lock, Search } from 'lucide-react';
+import { Archive, ClipboardList, FileText, Gauge, Lock, Search } from 'lucide-react';
 import { data, sectionMenuCount } from '../lib/data';
 import { resolveIcon } from '../lib/icons';
 import { useApp } from '../context/AppContext';
@@ -77,6 +77,15 @@ export function Sidebar() {
           >
             <FileText size={18} />
             <span>Отчёты</span>
+          </NavLink>
+        </li>
+        <li className="nav-item">
+          <NavLink
+            to="/usage"
+            className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
+          >
+            <Gauge size={18} />
+            <span>Расход лимита</span>
           </NavLink>
         </li>
         <li className="nav-item">

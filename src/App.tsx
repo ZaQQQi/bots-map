@@ -9,6 +9,7 @@ import { TourBar } from './components/TourBar';
 import { CommandPalette } from './components/CommandPalette';
 import { RoutinesView } from './components/RoutinesView';
 import { ReportsView } from './components/ReportsView';
+import { UsageView } from './components/UsageView';
 import { NotesView } from './components/NotesView';
 import { ArchiveView } from './components/ArchiveView';
 import { UndoToast } from './components/UndoToast';
@@ -68,6 +69,7 @@ function AppRoutes() {
       <Route path="/" element={<Navigate to="/all" replace />} />
       <Route path="/reports" element={<ReportsView />} />
       <Route path="/reports/:reportId" element={<ReportsView />} />
+      <Route path="/usage" element={<UsageView />} />
       <Route path="/notes" element={<NotesView />} />
       <Route path="/archive" element={<ArchiveView />} />
       <Route path="/:sectionId" element={<SectionPage />} />

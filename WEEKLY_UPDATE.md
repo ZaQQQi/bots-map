@@ -7,7 +7,7 @@
 - Секретов в файлах нет: ключи, пароли, приватные ключи, сид-фразы, адреса кошельков, вебхуки, почты, chat id. Валидатор ловит самые частые шаблоны, но проверять глазами всё равно нужно.
 - Ничего не включать, не ставить на паузу и не запускать у ботов. Карта только описывает состояние. Сканер «X посты» не запускать и не трогать.
 - Выдумывать нельзя. Если по рутине нет свежих сведений, оставить прежний статус и написать в `note`, от какой даты он. Если статус неизвестен, ставить `unknown`.
-- В git попадают только `src/data/bots.json`, `src/data/reports.json`, `src/data/notes.json` (и код, если Di просил). Один коммит, один `git push origin master`.
+- В git попадают только `src/data/bots.json`, `src/data/reports.json`, `src/data/notes.json`, `src/data/usage.json` (и код, если Di просил). Один коммит, один `git push origin master`.
 - `dist/index.html` отслеживается в git: после `npm run build` добавить его через `git add -f dist/index.html` в тот же недельный коммит.
 - Подтверждения и «Не исправлять» Di делает сам в десктоп-приложении «Карта ботов»: оно пишет `src/data/notes.json`, пересобирает `dist/index.html`, делает commit и push. Рутина статусы `confirmed` и `dismissed` сама никогда не выставляет, такие замечания не переоткрывает и не меняет по отчётам ботов.
 - Перед началом проверить `git status` и `git pull --ff-only origin master`: Di мог отправить подтверждения из десктопа между пятницами.
@@ -19,6 +19,7 @@
 | `bots.json` | боты, сервисы, связи, рутины, разделы, туры | каждую пятницу |
 | `reports.json` | история еженедельных отчётов | каждую пятницу: новая запись сверху массива или снизу, порядок не важен |
 | `notes.json` | замечания: ошибки, предложения, улучшения, риски | каждую пятницу рутина (новые записи, смена статусов); в любой день десктоп-приложение по нажатию Di (подтверждение, возврат, отправка, «Не исправлять») |
+| `usage.json` | недельные доли расхода лимита Grok Bot по ботам | каждую пятницу: добавить снимок из `CheckSubscriptionUsage` |
 
 ### 1.1. `bots.json` — что меняется каждую неделю
 
@@ -166,6 +167,7 @@
 1. Переписки ботов: `ReadTranscript` с параметром `in` = id бота (последние сообщения, назад постранично через `before`) и `SearchTranscripts` с `in` = id бота и `after` = дата прошлого обновления. Читать за период с прошлой пятницы. Искать: слова «пауза», «включ», «рутин», «расписание», «Automation … completed», вызовы `UpdateRoutine`, сообщения Di про включить/выключить, отчёты о запусках, ошибки.
 2. Рутины самого Начальника: блок `automation_status` в его собственном контексте (там id, расписания и статусы). Если обновление делает исполнитель, это нужно передать ему в задаче.
 3. Расход: `CheckSubscriptionUsage` с `breakdown: ["bot"]` и `period: "this_week"` (лимит сбрасывается по пятницам около 18:09, поэтому в пятницу утром это неделя «до сих пор»). Брать только доли в процентах. Если инструмент не дал данных, в отчёте `spend: null`.
+   Если цифры получены, добавить их также в `src/data/usage.json`: новая запись в `weeks` с `id` и `periodTo`, равными дате отчёта, `periodFrom` — дате прошлого сброса, `items` — теми же ботами и процентами из расшифровки, `note` — пояснением о непоказанных долях. `usage.json` хранит историю отдельно от отчётов; старые записи не удалять. Не подменять отсутствие данных нулями.
 4. Свежие итоги от самих ботов, если Di что-то присылал в чат Начальника: переписка этого чата тоже источник.
 5. ПК Di: `Shell` с `machineId` ПК (Windows PowerShell). Только для git, npm и копирования файлов.
 
@@ -198,10 +200,10 @@ Id ботов (для `in`):
    git log --oneline -1
    ```
    Если есть изменённые отслеживаемые файлы, остановиться и написать Di (не править чужие незакоммиченные изменения). Неотслеживаемые `CURSOR_PROMPT_*.md` в корне и папки в `design/` не мешают. Если в `notes.json` встретился старый статус `resolved`, заменить его на `fixed` (миграция).
-2. Забрать три файла данных на box. Скопировать их в папку внутри домашней папки (инструменты копирования ходят только туда), затем `CopyToBox`:
+2. Забрать четыре файла данных на box. Скопировать их в папку внутри домашней папки (инструменты копирования ходят только туда), затем `CopyToBox`:
    ```powershell
    $d = "$env:USERPROFILE\bm-sync"; New-Item -ItemType Directory -Force $d | Out-Null
-   Copy-Item "D:\Progect\Bots Map\src\data\bots.json","D:\Progect\Bots Map\src\data\reports.json","D:\Progect\Bots Map\src\data\notes.json" $d
+   Copy-Item "D:\Progect\Bots Map\src\data\bots.json","D:\Progect\Bots Map\src\data\reports.json","D:\Progect\Bots Map\src\data\notes.json","D:\Progect\Bots Map\src\data\usage.json" $d
    ```
    Положить на box в рабочую копию `/workspace/bots-map/app/src/data/` и сохранить прежний `bots.json` как `/workspace/bots-map/prev-bots.json` (для сравнения).
 3. Собрать свежие сведения (раздел 2) по каждому из 12 ботов и по рутинам. Записать для себя: что изменилось с прошлой пятницы.
@@ -211,10 +213,10 @@ Id ботов (для `in`):
 7. Получить цифры и черновик изменений: `node scripts/weekly-diff.mjs /workspace/bots-map/prev-bots.json`. Скрипт печатает JSON: `totals` (без изменений вставляются в отчёт) и `changes` (заготовки с типами; тексты можно улучшить, ничего не выдумывая).
 8. Добавить в `reports.json` новый отчёт (раздел 1.2). `totals` взять из вывода шага 7 (`notesOpen` скрипт считает по `notes.json`, поэтому шаг 6 делается раньше шага 7). В `notesOpened` перечислить id заведённых за неделю, в `notesResolved` id замечаний, ставших `fixed` за неделю, в `notesConfirmed` (необязательно) id замечаний, которые Di подтвердил за неделю в десктопе (статус стал `confirmed`). `totals.notesOpen` считает скрипт на момент отчёта: открытые — `new`, `sent`, `in_progress`, `fixed`. Это снимок пятницы: после подтверждений и «Не исправлять» в десктопе живой счётчик может стать меньше, отчёт не переписывать.
 9. Снова `npm run validate` на box. Исправить, пока не пройдёт.
-10. Вернуть три файла на ПК: `CopyFromBox` каждый файл в `$env:USERPROFILE\bm-sync\in\` (например `C:\Users\<имя>\bm-sync\in\bots.json`), затем:
+10. Вернуть четыре файла данных на ПК: `CopyFromBox` каждый файл (`bots.json`, `notes.json`, `reports.json`, `usage.json`) в `$env:USERPROFILE\bm-sync\in\` (например `C:\Users\<имя>\bm-sync\in\bots.json`), затем:
     ```powershell
     $in = "$env:USERPROFILE\bm-sync\in"
-    Copy-Item "$in\bots.json","$in\reports.json","$in\notes.json" "D:\Progect\Bots Map\src\data\" -Force
+    Copy-Item "$in\bots.json","$in\reports.json","$in\notes.json","$in\usage.json" "D:\Progect\Bots Map\src\data\" -Force
     Remove-Item "$env:USERPROFILE\bm-sync" -Recurse -Force
     ```
     Файлы должны быть в UTF-8 без BOM.
@@ -225,10 +227,10 @@ Id ботов (для `in`):
     npm run build
     git diff --stat
     ```
-    В diff должны быть только три файла данных. Если нет, остановиться и разобраться.
+    В diff должны быть только четыре файла данных (и код, если его меняли по просьбе Di). Если нет, остановиться и разобраться.
 12. Коммит и push:
     ```powershell
-    git add src/data/bots.json src/data/reports.json src/data/notes.json
+    git add src/data/bots.json src/data/reports.json src/data/notes.json src/data/usage.json
     git add -f dist/index.html
     git commit -m "Еженедельное обновление: 4 декабря 2026"
     git push origin master

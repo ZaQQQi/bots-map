@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import './styles.css';
 import './journal.css';
+import './usage.css';
 import { boot } from './lib/boot';
 
 async function start() {
