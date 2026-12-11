@@ -7,10 +7,82 @@ pub mod commands;
 
 use commands::AppState;
 use std::sync::Mutex;
+use tauri::{Manager, WebviewWindow};
+use tauri_plugin_window_state::{StateFlags, WindowExt};
+
+const WINDOW_STATE_FLAGS: StateFlags = StateFlags::SIZE
+    .union(StateFlags::POSITION)
+    .union(StateFlags::MAXIMIZED);
+
+fn intersects_available_monitor<R: tauri::Runtime>(
+    window: &WebviewWindow<R>,
+) -> tauri::Result<bool> {
+    let position = window.outer_position()?;
+    let size = window.outer_size()?;
+    let window_left = i64::from(position.x);
+    let window_top = i64::from(position.y);
+    let window_right = window_left + i64::from(size.width);
+    let window_bottom = window_top + i64::from(size.height);
+
+    Ok(window.available_monitors()?.iter().any(|monitor| {
+        let position = monitor.position();
+        let size = monitor.size();
+        let width = window_right.min(i64::from(position.x) + i64::from(size.width))
+            - window_left.max(i64::from(position.x));
+        let height = window_bottom.min(i64::from(position.y) + i64::from(size.height))
+            - window_top.max(i64::from(position.y));
+        width > 0 && height > 0
+    }))
+}
 
 pub fn run() {
     tauri::Builder::default()
-        .manage(AppState { unlocked: Mutex::new(false), busy: Mutex::new(()) })
+        .plugin(
+            tauri_plugin_window_state::Builder::default()
+                .with_state_flags(WINDOW_STATE_FLAGS)
+                .skip_initial_state("main")
+                .build(),
+        )
+        .setup(|app| {
+            let window = app.get_webview_window("main").ok_or_else(|| {
+                std::io::Error::new(std::io::ErrorKind::NotFound, "main window not found")
+            })?;
+
+            if let Err(error) = window.restore_state(WINDOW_STATE_FLAGS) {
+                eprintln!("Не удалось восстановить состояние окна: {error}");
+            }
+
+            match window.is_maximized() {
+                Ok(false) => match intersects_available_monitor(&window) {
+                    Ok(true) => {}
+                    Ok(false) => {
+                        if let Err(error) = window.center() {
+                            eprintln!("Не удалось разместить окно по центру: {error}");
+                        }
+                    }
+                    Err(error) => {
+                        eprintln!("Не удалось проверить положение окна на мониторах: {error}");
+                    }
+                },
+                Ok(true) => {}
+                Err(error) => {
+                    eprintln!("Не удалось определить состояние развёрнутости окна: {error}");
+                }
+            }
+
+            if let Err(error) = window.show() {
+                eprintln!("Не удалось показать главное окно: {error}");
+            }
+            if let Err(error) = window.set_focus() {
+                eprintln!("Не удалось установить фокус главного окна: {error}");
+            }
+
+            Ok(())
+        })
+        .manage(AppState {
+            unlocked: Mutex::new(false),
+            busy: Mutex::new(()),
+        })
         .invoke_handler(tauri::generate_handler![
             commands::pin_status,
             commands::pin_setup,
