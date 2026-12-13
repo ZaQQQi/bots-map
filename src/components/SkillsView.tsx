@@ -7,6 +7,7 @@ import { useSession } from '../lib/desktopSession';
 import type { SkillLib, SkillsBot, SkillsBotSkill, SkillsScript } from '../types';
 import { JournalHeader } from './JournalHeader';
 import { NodeAvatar } from './NodeAvatar';
+import { AllBotsPackageButton, BackupManager, BotPackageActions } from './BackupManager';
 
 type TabId = 'description' | 'routines' | 'services' | 'skills' | 'scripts';
 
@@ -272,7 +273,9 @@ export function SkillsView() {
       <JournalHeader
         title="Навыки"
         desc={skillsData.meta?.subtitle ?? 'Резерв навыков, рутин, сервисов и скриптов ботов.'}
-      />
+      >
+        <AllBotsPackageButton />
+      </JournalHeader>
       <div className="page-scroll skills-page">
         {skillsData.meta?.updatedAt && (
           <div className="skills-updated">Обновлено: {skillsData.meta.updatedAt}</div>
@@ -355,6 +358,9 @@ export function SkillsView() {
                       </span>
                     )}
                   </button>
+                  <div className="skills-bot-package-row">
+                    <BotPackageActions bot={bot} />
+                  </div>
                   {open && (
                     <div className="skills-bot-body">
                       <div className="skills-tabs" role="tablist">
@@ -499,6 +505,7 @@ export function SkillsView() {
             </div>
           ) : <div className="skills-empty-inline">Библиотека скилов пуста.</div>}
         </section>
+        <BackupManager />
       </div>
     </>
   );

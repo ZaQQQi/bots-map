@@ -15,6 +15,8 @@ pub enum Script {
     Tsc,
     /// сборка dist/index.html
     ViteBuild,
+    /// проверка пакетов резервной копии на секреты (JSON передаётся через stdin)
+    CheckBackupSecrets,
 }
 
 impl Script {
@@ -24,6 +26,7 @@ impl Script {
             Script::Validate => vec!["scripts/validate-data.mjs"],
             Script::Tsc => vec!["node_modules/typescript/bin/tsc", "--noEmit"],
             Script::ViteBuild => vec!["node_modules/vite/bin/vite.js", "build"],
+            Script::CheckBackupSecrets => vec!["scripts/check-backup-secrets.mjs"],
         }
     }
     pub fn title(self) -> &'static str {
@@ -32,6 +35,7 @@ impl Script {
             Script::Validate => "проверка данных (validate)",
             Script::Tsc => "проверка типов (tsc)",
             Script::ViteBuild => "сборка dist (vite build)",
+            Script::CheckBackupSecrets => "проверка пакетов на секреты",
         }
     }
 }

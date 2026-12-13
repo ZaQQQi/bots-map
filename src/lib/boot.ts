@@ -3,6 +3,7 @@ import { desktopInvoke, isDesktop } from './desktop';
 import { setBotsData } from './data';
 import { setJournalData } from './journal';
 import { setSkillsData } from './skills';
+import { parseBackupConfig, parseBackupIndex, setBackupData, setBackupError } from './backups';
 import type { BotsData, Note, NotesFile, Report, ReportsFile, SkillsFile } from '../types';
 
 export interface BootResult {
@@ -13,7 +14,14 @@ export interface BootResult {
 
 export async function loadDesktopData(): Promise<string | null> {
   try {
-    const d = await desktopInvoke<{ bots: string; notes: string; reports: string; skills: string | null }>('read_project_data');
+    const d = await desktopInvoke<{
+      bots: string;
+      notes: string;
+      reports: string;
+      skills: string | null;
+      backupConfig: string | null;
+      backupIndex: string | null;
+    }>('read_project_data');
     const bots = JSON.parse(d.bots) as BotsData;
     const notes = (JSON.parse(d.notes) as NotesFile).notes as Note[];
     const reports = (JSON.parse(d.reports) as ReportsFile).reports as Report[];
@@ -25,6 +33,11 @@ export async function loadDesktopData(): Promise<string | null> {
       } catch (e) {
         return `Не удалось прочитать skills.json: ${e instanceof Error ? e.message : String(e)}`;
       }
+    }
+    try {
+      setBackupData(parseBackupConfig(d.backupConfig), parseBackupIndex(d.backupIndex));
+    } catch (e) {
+      setBackupError(`Не удалось прочитать настройки резервирования: ${e instanceof Error ? e.message : String(e)}`);
     }
     return null;
   } catch (e) {

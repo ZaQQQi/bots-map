@@ -465,3 +465,26 @@ export interface SkillsFile {
   bots: SkillsBot[];
   skillsLibrary: SkillLib[];
 }
+
+export type BackupDay = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+export type BackupTrigger = 'schedule' | 'manual';
+
+export interface BackupConfig {
+  enabled: boolean;
+  days: BackupDay[];
+  time: string;
+  bots: 'all' | string[];
+  keep: number;
+  lastRunAt: string | null;
+}
+
+export interface BackupIndexEntry {
+  folder: string;
+  createdAt: string;
+  trigger: BackupTrigger;
+  botCount: number;
+}
+
+export interface BackupIndex {
+  backups: BackupIndexEntry[];
+}

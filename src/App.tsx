@@ -21,6 +21,7 @@ import { DesktopBar } from './components/DesktopBar';
 import { DesktopGate } from './components/DesktopGate';
 import { GraphLayoutProvider } from './context/GraphLayoutContext';
 import { SkillsView } from './components/SkillsView';
+import { BackupScheduler } from './components/BackupManager';
 
 function SectionPage() {
   const { sectionId = 'all' } = useParams();
@@ -98,6 +99,7 @@ export default function App({ boot }: { boot: BootResult }) {
             <Sidebar />
             <main className="main-area">
               <DesktopBar />
+              <BackupScheduler />
               <AppRoutes />
             </main>
           </div>

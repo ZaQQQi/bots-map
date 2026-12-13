@@ -8,6 +8,8 @@ export interface DesktopData {
   notes: unknown;
   reports: unknown;
   skills: unknown;
+  backupConfig: unknown;
+  backupIndex: unknown;
   /** путь к папке проекта, для показа в интерфейсе */
   projectDir: string;
 }

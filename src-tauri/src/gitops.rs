@@ -100,6 +100,26 @@ impl Git {
         self.ok_or_err(&args, "git add").map(|_| ())
     }
 
+    pub fn add_backup_config(&self) -> Result<(), String> {
+        self.ok_or_err(
+            &["add", "--", "src/data/backup-config.json"],
+            "git add настроек резервного копирования",
+        )
+        .map(|_| ())
+    }
+
+    pub fn add_backup_tree(&self) -> Result<(), String> {
+        self.ok_or_err(
+            &["add", "-A", "--", "backups/", "src/data/backup-config.json"],
+            "git add резервных копий",
+        )
+        .map(|_| ())
+    }
+
+    pub fn unstage_backup_changes(&self) {
+        let _ = self.run(&["reset", "--", "backups/", "src/data/backup-config.json"]);
+    }
+
     /// Коммит только того, что в индексе. Сообщение формирует приложение.
     pub fn commit(&self, message: &str) -> Result<(), String> {
         self.ok_or_err(&["commit", "-m", message], "git commit").map(|_| ())
@@ -152,9 +172,15 @@ pub fn blocking_changes(changes: &[Change]) -> Vec<String> {
     changes
         .iter()
         .filter(|c| c.code != "??" && c.code != "!!")
-        .filter(|c| !ALLOWED_COMMIT_FILES.contains(&c.path.as_str()))
+        .filter(|c| !allowed_commit_path(&c.path))
         .map(|c| format!("{} {}", c.code, c.path))
         .collect()
+}
+
+pub fn allowed_commit_path(path: &str) -> bool {
+    ALLOWED_COMMIT_FILES.contains(&path)
+        || path == "src/data/backup-config.json"
+        || crate::project::backup_file(Path::new(""), path).is_ok()
 }
 
 #[cfg(test)]
@@ -163,7 +189,12 @@ mod tests {
     use std::fs;
 
     fn sh(dir: &Path, args: &[&str]) -> String {
-        let out = Command::new("git").args(args).current_dir(dir).output().unwrap();
+        let out = Command::new("git")
+            .args(["-c", "safe.bareRepository=all"])
+            .args(args)
+            .current_dir(dir)
+            .output()
+            .unwrap();
         assert!(out.status.success(), "git {:?}: {}", args, String::from_utf8_lossy(&out.stderr));
         String::from_utf8_lossy(&out.stdout).to_string()
     }
@@ -200,6 +231,10 @@ mod tests {
         assert_eq!(blocking_changes(&c), vec!["R  b.txt".to_string()]);
         let c2 = parse_porcelain(" M src/App.tsx\n");
         assert_eq!(blocking_changes(&c2).len(), 1);
+        assert!(allowed_commit_path("src/data/backup-config.json"));
+        assert!(allowed_commit_path("backups/index.json"));
+        assert!(allowed_commit_path("backups/2026-12-13_17-30/bot-wallet.md"));
+        assert!(!allowed_commit_path("backups/../package.json"));
     }
 
     #[test]

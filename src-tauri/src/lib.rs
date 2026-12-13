@@ -90,6 +90,9 @@ pub fn run() {
             commands::pin_change,
             commands::pin_lock,
             commands::read_project_data,
+            commands::save_backup_config,
+            commands::create_backup,
+            commands::read_backup_file,
             commands::save_notes_and_publish,
             commands::refresh_from_git,
         ])

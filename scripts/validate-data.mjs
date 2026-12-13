@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'fs';
+import { existsSync, readFileSync, readdirSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import {
@@ -10,6 +10,7 @@ import {
   OPEN_STATUSES,
   parseConfirmations,
 } from '../src/lib/noteRules.mjs';
+import { scanSecrets } from './secret-scan.mjs';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const dataPath = join(root, 'src', 'data', 'bots.json');
@@ -263,36 +264,26 @@ function readJson(relPath) {
 }
 
 // Запрет секретов: ключи, адреса кошельков, вебхуки, почты, chat id
-const SECRET_PATTERNS = [
-  [/\b0x[0-9a-fA-F]{40}\b/, 'похоже на адрес кошелька (0x…)'],
-  [/\b[0-9a-fA-F]{64}\b/, 'похоже на приватный ключ или хеш (64 hex)'],
-  [/\b[1-9A-HJ-NP-Za-km-z]{32,44}\b/, 'похоже на адрес кошелька (base58)'],
-  [/\b(?:bc1|tb1)[a-z0-9]{25,60}\b/, 'похоже на адрес кошелька (bech32)'],
-  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}/, 'похоже на адрес почты'],
-  [/hooks\.slack\.com|discord(?:app)?\.com\/api\/webhooks|api\.telegram\.org\/bot|\/webhook(?:s)?\/[A-Za-z0-9_-]{6,}/i, 'похоже на вебхук'],
-  [/\b\d{8,10}:[A-Za-z0-9_-]{30,}\b/, 'похоже на токен Telegram-бота'],
-  [/\b(?:sk|pk|api|key|token|secret)[-_][A-Za-z0-9_-]{16,}\b/i, 'похоже на API-ключ'],
-  [/chat[_\s-]?id\W{0,4}-?\d{5,}/i, 'похоже на chat id'],
-  [/\b(?:seed|мнемоник\w*|сид-фраз\w*)\W+(?:[a-z]{3,8}\s+){5,}/i, 'похоже на seed-фразу'],
-];
-
-function scanSecrets(text, fileName) {
-  for (const [re, why] of SECRET_PATTERNS) {
-    const m = re.exec(text);
-    if (m) fail(`${fileName}: найден фрагмент «${m[0].slice(0, 24)}…» — ${why}. Секреты в файлы не кладём`);
-  }
-}
-
 const botsText = readFileSync(dataPath, 'utf8');
 const reportsFile = readJson('reports.json');
 const notesFile = readJson('notes.json');
 const usageFile = readJson('usage.json');
 const skillsFile = readJson('skills.json');
-scanSecrets(botsText, 'bots.json');
-scanSecrets(reportsFile.text, 'reports.json');
-scanSecrets(notesFile.text, 'notes.json');
-scanSecrets(usageFile.text, 'usage.json');
-scanSecrets(skillsFile.text, 'skills.json');
+const backupConfigFile = readJson('backup-config.json');
+for (const [text, name] of [
+  [botsText, 'bots.json'],
+  [reportsFile.text, 'reports.json'],
+  [notesFile.text, 'notes.json'],
+  [usageFile.text, 'usage.json'],
+  [skillsFile.text, 'skills.json'],
+  [backupConfigFile.text, 'backup-config.json'],
+]) {
+  try {
+    scanSecrets(text, name);
+  } catch (error) {
+    fail(error.message);
+  }
+}
 
 // --- meta.updatedAt
 const updatedAt = checkIsoDate(data.meta?.updatedAt, 'meta.updatedAt');
@@ -794,6 +785,109 @@ for (const [key, expected] of Object.entries(expectedCounts)) {
     fail(`skills.json: meta.counts.${key} (${counts?.[key]}) не совпадает с реальным числом (${expected})`);
   }
 }
+
+// --- настройки резервирования и сохранённые копии
+const backupConfig = backupConfigFile.json;
+const backupDays = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+if (!backupConfig || typeof backupConfig !== 'object' || Array.isArray(backupConfig)) {
+  fail('backup-config.json: нужен объект');
+}
+if (typeof backupConfig.enabled !== 'boolean') fail('backup-config.json: enabled должен быть boolean');
+if (!Array.isArray(backupConfig.days) || backupConfig.days.some((day) => !backupDays.includes(day))) {
+  fail('backup-config.json: days должен содержать дни недели mon..sun');
+}
+if (new Set(backupConfig.days).size !== backupConfig.days.length) fail('backup-config.json: дни не должны повторяться');
+if (typeof backupConfig.time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(backupConfig.time)) {
+  fail('backup-config.json: time должен быть в формате ЧЧ:ММ');
+}
+if (!Number.isInteger(backupConfig.keep) || backupConfig.keep < 1 || backupConfig.keep > 100) {
+  fail('backup-config.json: keep должен быть целым числом от 1 до 100');
+}
+if (backupConfig.lastRunAt !== null
+  && (typeof backupConfig.lastRunAt !== 'string'
+    || !isoDateTimeRe.test(backupConfig.lastRunAt)
+    || Number.isNaN(Date.parse(backupConfig.lastRunAt)))) {
+  fail('backup-config.json: lastRunAt должен быть null или датой и временем ISO 8601 с часовым поясом');
+}
+if (backupConfig.bots !== 'all') {
+  if (!Array.isArray(backupConfig.bots)) fail('backup-config.json: bots должен быть all или массивом id');
+  if (backupConfig.bots.length === 0) fail('backup-config.json: выбери хотя бы одного бота');
+  checkDuplicates(backupConfig.bots, 'id бота в backup-config.json', (id) => id);
+  for (const id of backupConfig.bots) {
+    if (typeof id !== 'string' || !skillsBotIds.has(id)) {
+      fail(`backup-config.json: неизвестный id бота «${id}»`);
+    }
+  }
+}
+
+const backupRoot = join(root, 'backups');
+const backupIndexPath = join(backupRoot, 'index.json');
+let backupIndex;
+if (existsSync(backupIndexPath)) {
+  try {
+    backupIndex = JSON.parse(readFileSync(backupIndexPath, 'utf8'));
+  } catch (e) {
+    fail(`не удалось прочитать backups/index.json: ${e.message}`);
+  }
+  if (!Array.isArray(backupIndex?.backups)) fail('backups/index.json: нужен массив backups');
+  checkDuplicates(backupIndex.backups, 'папка резервной копии', (entry) => entry.folder);
+  for (const [index, entry] of backupIndex.backups.entries()) {
+    const prefix = `backups/index.json: backups[${index}]`;
+    if (typeof entry.folder !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])_(?:[01]\d|2[0-3])-[0-5]\d$/.test(entry.folder)) {
+      fail(`${prefix}: неверное имя папки`);
+    }
+    if (!isoDateTimeRe.test(entry.createdAt ?? '') || Number.isNaN(Date.parse(entry.createdAt))) {
+      fail(`${prefix}: createdAt должен быть ISO датой/временем с часовым поясом`);
+    }
+    if (!['manual', 'schedule'].includes(entry.trigger)) fail(`${prefix}: trigger должен быть manual или schedule`);
+    if (!Number.isInteger(entry.botCount) || entry.botCount < 1) fail(`${prefix}: botCount должен быть положительным целым`);
+    const folder = join(backupRoot, entry.folder);
+    const manifestPath = join(folder, 'manifest.json');
+    let manifest;
+    try {
+      manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
+    } catch (e) {
+      fail(`${prefix}: не удалось прочитать manifest.json: ${e.message}`);
+    }
+    if (manifest.createdAt !== entry.createdAt || manifest.trigger !== entry.trigger) {
+      fail(`${prefix}: поля manifest.json не совпадают с индексом`);
+    }
+    if (typeof manifest.dataUpdatedAt !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(manifest.dataUpdatedAt)) {
+      fail(`${prefix}: manifest.dataUpdatedAt должен быть датой YYYY-MM-DD`);
+    }
+    if (!Array.isArray(manifest.bots) || manifest.bots.length !== entry.botCount) {
+      fail(`${prefix}: число ботов в manifest.json не совпадает с индексом`);
+    }
+    if (!existsSync(join(folder, 'all-bots.md'))) fail(`${prefix}: нет all-bots.md`);
+    const manifestBotIds = new Set();
+    for (const bot of manifest.bots) {
+      if (typeof bot.id !== 'string' || !/^[a-z0-9_-]+$/.test(bot.id) || manifestBotIds.has(bot.id)) {
+        fail(`${prefix}: неверный или повторный id бота «${bot.id}»`);
+      }
+      manifestBotIds.add(bot.id);
+      if (typeof bot.name !== 'string' || !bot.name.trim()) fail(`${prefix}: у бота «${bot.id}» пустое имя`);
+      if (bot.file !== `bot-${bot.id}.md` || !existsSync(join(folder, bot.file))) {
+        fail(`${prefix}: отсутствует или неверно назван пакет бота «${bot.id}»`);
+      }
+    }
+  }
+}
+
+function scanBackupMarkdown(dir) {
+  if (!existsSync(dir)) return;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = join(dir, entry.name);
+    if (entry.isDirectory()) scanBackupMarkdown(fullPath);
+    else if (entry.isFile() && entry.name.endsWith('.md')) {
+      try {
+        scanSecrets(readFileSync(fullPath, 'utf8'), `backups/${fullPath.slice(backupRoot.length + 1)}`);
+      } catch (error) {
+        fail(error.message);
+      }
+    }
+  }
+}
+scanBackupMarkdown(backupRoot);
 
 console.log(
   `Навыки: ботов ${expectedCounts.bots}, рутин ${expectedCounts.routines}, скилов ${expectedCounts.skills}, скриптов ${expectedCounts.scripts}.`,

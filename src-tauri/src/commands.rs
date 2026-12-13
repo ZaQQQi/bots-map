@@ -1,12 +1,13 @@
 //! Команды, которые вызывает интерфейс. Запись и git доступны только после ввода PIN.
 
-use crate::gitops::{blocking_changes, Git, ALLOWED_COMMIT_FILES};
+use crate::gitops::{allowed_commit_path, blocking_changes, Git, ALLOWED_COMMIT_FILES};
 use crate::nodeops::{run_script, Script};
 use crate::pin::{PinStore, UnlockResult};
-use crate::project::{data_file, find_project};
-use serde::Serialize;
+use crate::project::{backup_file, data_file, find_project};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager, State};
 
@@ -122,6 +123,10 @@ pub struct ProjectData {
     notes: String,
     reports: String,
     skills: Option<String>,
+    #[serde(rename = "backupConfig")]
+    backup_config: Option<String>,
+    #[serde(rename = "backupIndex")]
+    backup_index: Option<String>,
 }
 
 /// Чтение данных. Доступно и до PIN? Нет: экран PIN показывается раньше, но данные для просмотра
@@ -141,12 +146,32 @@ pub fn read_project_data(app: AppHandle, state: State<AppState>) -> Result<Proje
         },
         Err(_) => None,
     };
+    let backup_config = read_optional_data(&root, "src/data/backup-config.json")?;
+    let backup_index = match backup_file(&root, "backups/index.json") {
+        Ok(path) => read_optional_path(&path, "backups/index.json")?,
+        Err(_) => None,
+    };
     Ok(ProjectData {
         bots: read("src/data/bots.json")?,
         notes: read("src/data/notes.json")?,
         reports: read("src/data/reports.json")?,
         skills,
+        backup_config,
+        backup_index,
     })
+}
+
+fn read_optional_data(root: &Path, rel: &str) -> Result<Option<String>, String> {
+    let path = data_file(root, rel)?;
+    read_optional_path(&path, rel)
+}
+
+fn read_optional_path(path: &Path, rel: &str) -> Result<Option<String>, String> {
+    match fs::read_to_string(path) {
+        Ok(text) => Ok(Some(text)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(format!("не удалось прочитать {rel}: {error}")),
+    }
 }
 
 #[derive(Serialize, Default)]
@@ -181,6 +206,604 @@ fn short(s: &str, max: usize) -> String {
         let tail: String = t.chars().rev().take(max).collect::<Vec<_>>().into_iter().rev().collect();
         format!("…{tail}")
     }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BackupConfig {
+    enabled: bool,
+    days: Vec<String>,
+    time: String,
+    bots: Value,
+    keep: usize,
+    last_run_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BackupIndexEntry {
+    folder: String,
+    created_at: String,
+    trigger: String,
+    bot_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct BackupIndex {
+    backups: Vec<BackupIndexEntry>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct BackupBotInput {
+    id: String,
+    name: String,
+    file: String,
+    markdown: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CreateBackupInput {
+    folder: String,
+    created_at: String,
+    trigger: String,
+    data_updated_at: String,
+    bots: Vec<BackupBotInput>,
+    all_bots_text: String,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupOutcome {
+    outcome: GitOutcome,
+    config: String,
+    index: String,
+}
+
+fn validate_backup_config(config: &BackupConfig) -> Result<(), String> {
+    const DAYS: [&str; 7] = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
+    let mut seen_days = std::collections::HashSet::new();
+    for day in &config.days {
+        if !DAYS.contains(&day.as_str()) || !seen_days.insert(day) {
+            return Err(format!("В настройках резервов неверный или повторный день «{day}»."));
+        }
+    }
+    let time = config.time.as_bytes();
+    if time.len() != 5
+        || time[2] != b':'
+        || !time[..2].iter().all(u8::is_ascii_digit)
+        || !time[3..].iter().all(u8::is_ascii_digit)
+        || time[..2].iter().fold(0u8, |n, b| n * 10 + (b - b'0')) > 23
+        || time[3..].iter().fold(0u8, |n, b| n * 10 + (b - b'0')) > 59
+    {
+        return Err("В настройках резервов время должно быть в формате ЧЧ:ММ.".into());
+    }
+    if !(1..=100).contains(&config.keep) {
+        return Err("Число хранимых копий должно быть от 1 до 100.".into());
+    }
+    match &config.bots {
+        Value::String(value) if value == "all" => {}
+        Value::Array(values) => {
+            if values.is_empty() {
+                return Err("Выбери хотя бы одного бота для резервной копии.".into());
+            }
+            let mut seen = std::collections::HashSet::new();
+            for value in values {
+                let id = value.as_str().ok_or("В списке ботов должны быть строковые id.")?;
+                if !valid_bot_id(id) || !seen.insert(id) {
+                    return Err(format!("В настройках резервов неверный или повторный id бота «{id}»."));
+                }
+            }
+        }
+        _ => return Err("Для выбора ботов укажи «all» или массив id.".into()),
+    }
+    if let Some(last_run) = &config.last_run_at {
+        if !valid_created_at(last_run) {
+            return Err("lastRunAt должен быть датой и временем ISO 8601 с часовым поясом.".into());
+        }
+    }
+    Ok(())
+}
+
+fn valid_bot_id(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-' || b == b'_')
+}
+
+fn valid_created_at(value: &str) -> bool {
+    let b = value.as_bytes();
+    b.len() == 25
+        && b[0..4].iter().all(u8::is_ascii_digit)
+        && b[4] == b'-'
+        && b[5..7].iter().all(u8::is_ascii_digit)
+        && b[7] == b'-'
+        && b[8..10].iter().all(u8::is_ascii_digit)
+        && b[10] == b'T'
+        && b[11..13].iter().all(u8::is_ascii_digit)
+        && b[13] == b':'
+        && b[14..16].iter().all(u8::is_ascii_digit)
+        && b[16] == b':'
+        && b[17..19].iter().all(u8::is_ascii_digit)
+        && b[19] == b'+'
+        && b[20..22].iter().all(u8::is_ascii_digit)
+        && b[22] == b':'
+        && b[23..25].iter().all(u8::is_ascii_digit)
+        && (1..=12).contains(&b[5..7].iter().fold(0u8, |n, c| n * 10 + (c - b'0')))
+        && (1..=31).contains(&b[8..10].iter().fold(0u8, |n, c| n * 10 + (c - b'0')))
+        && b[11..13].iter().fold(0u8, |n, c| n * 10 + (c - b'0')) <= 23
+        && b[14..16].iter().fold(0u8, |n, c| n * 10 + (c - b'0')) <= 59
+        && b[17..19].iter().fold(0u8, |n, c| n * 10 + (c - b'0')) <= 59
+}
+
+fn backup_git_preflight(git: &Git) -> Result<(), String> {
+    let branch = git.branch()?;
+    if branch != "master" {
+        return Err(format!("Текущая ветка «{branch}», резервные копии записываются только в master."));
+    }
+    let changes = git.changes()?;
+    let blocking = blocking_changes(&changes);
+    if !blocking.is_empty() {
+        return Err(format!(
+            "В папке проекта есть чужие незакоммиченные изменения, операция отменена:\n{}",
+            blocking.join("\n")
+        ));
+    }
+    let reserved_changes: Vec<&String> = changes
+        .iter()
+        .filter(|change| {
+            change.path == "src/data/backup-config.json"
+                || change.path.starts_with("backups/")
+        })
+        .map(|change| &change.path)
+        .collect();
+    if !reserved_changes.is_empty() {
+        return Err(format!(
+            "В резервных файлах уже есть незакоммиченные изменения: {}.",
+            reserved_changes.iter().map(|path| path.as_str()).collect::<Vec<_>>().join(", ")
+        ));
+    }
+    let staged = git.staged()?;
+    if !staged.is_empty() {
+        return Err(format!(
+            "В индексе git уже подготовлены файлы: {}. Сначала заверши их коммит.",
+            staged.join(", ")
+        ));
+    }
+    Ok(())
+}
+
+fn restore_optional_file(path: &Path, bytes: &Option<Vec<u8>>) {
+    match bytes {
+        Some(contents) => {
+            let _ = fs::write(path, contents);
+        }
+        None => {
+            let _ = fs::remove_file(path);
+        }
+    }
+}
+
+fn restore_optional_file_checked(path: &Path, bytes: &Option<Vec<u8>>) -> Result<(), String> {
+    match bytes {
+        Some(contents) => fs::write(path, contents)
+            .map_err(|e| format!("не удалось восстановить {}: {e}", path.display())),
+        None => match fs::remove_file(path) {
+            Ok(()) => Ok(()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+            Err(error) => Err(format!("не удалось удалить {} при откате: {error}", path.display())),
+        },
+    }
+}
+
+fn snapshot_backup_tree(dir: &Path) -> Result<Vec<(PathBuf, Vec<u8>)>, String> {
+    fn walk(dir: &Path, entries: &mut Vec<(PathBuf, Vec<u8>)>) -> Result<(), String> {
+        if !dir.exists() {
+            return Ok(());
+        }
+        for item in fs::read_dir(dir).map_err(|e| format!("не удалось прочитать {}: {e}", dir.display()))? {
+            let item = item.map_err(|e| format!("не удалось прочитать содержимое backups/: {e}"))?;
+            let kind = item.file_type().map_err(|e| format!("не удалось проверить {}: {e}", item.path().display()))?;
+            if kind.is_symlink() {
+                return Err(format!("В backups/ обнаружена символическая ссылка: {}", item.path().display()));
+            }
+            if kind.is_dir() {
+                walk(&item.path(), entries)?;
+            } else if kind.is_file() {
+                let bytes = fs::read(item.path())
+                    .map_err(|e| format!("не удалось сохранить резервную копию {}: {e}", item.path().display()))?;
+                entries.push((item.path(), bytes));
+            } else {
+                return Err(format!("В backups/ найден неподдерживаемый объект: {}", item.path().display()));
+            }
+        }
+        Ok(())
+    }
+
+    let mut entries = Vec::new();
+    walk(dir, &mut entries)?;
+    Ok(entries)
+}
+
+fn restore_backup_tree(entries: &[(PathBuf, Vec<u8>)]) {
+    for (path, contents) in entries {
+        if let Some(parent) = path.parent() {
+            let _ = fs::create_dir_all(parent);
+        }
+        let _ = fs::write(path, contents);
+    }
+}
+
+fn rollback_backup_folder(root: &Path, folder: &str, snapshot: &[(PathBuf, Vec<u8>)]) {
+    if let Ok(path) = backup_file(root, &format!("backups/{folder}/manifest.json")) {
+        if path.parent().map(Path::exists).unwrap_or(false) {
+            let _ = fs::remove_dir_all(path.parent().unwrap());
+        }
+    }
+    restore_backup_tree(snapshot);
+}
+
+fn run_backup_secret_check(root: &Path, packages: &[String]) -> Result<(), String> {
+    let input = json!({ "packages": packages }).to_string();
+    let checked = run_script(root, Script::CheckBackupSecrets, Some(&input))?;
+    if checked.ok {
+        Ok(())
+    } else {
+        Err(format!(
+            "Копирование остановлено проверкой на секреты:\n{}",
+            short(&format!("{}\n{}", checked.stdout, checked.stderr), 1200)
+        ))
+    }
+}
+
+/// Сохранить настройки резервного копирования с проверкой и отдельным коммитом.
+#[tauri::command]
+pub fn save_backup_config(
+    config_json: String,
+    app: AppHandle,
+    state: State<AppState>,
+) -> Result<GitOutcome, String> {
+    require_unlocked(&state)?;
+    let _guard = state.busy.lock().unwrap();
+    let root = find_project(&config_dir(&app)?)?;
+    let config: BackupConfig = serde_json::from_str(&config_json)
+        .map_err(|e| format!("Не удалось прочитать настройки резервирования: {e}"))?;
+    validate_backup_config(&config)?;
+    let config_text = serde_json::to_string_pretty(&config)
+        .map_err(|e| format!("Не удалось подготовить настройки резервирования: {e}"))? + "\n";
+    let git = Git::new(&root);
+    backup_git_preflight(&git)?;
+    let path = data_file(&root, "src/data/backup-config.json")?;
+    let old = backup(&path)?;
+    if let Err(error) = fs::write(&path, &config_text) {
+        return match restore_optional_file_checked(&path, &old) {
+            Ok(()) => Err(format!("Не удалось сохранить настройки; исходный файл восстановлен: {error}")),
+            Err(rollback) => Err(format!("Не удалось сохранить настройки: {error}; откат тоже не удался: {rollback}")),
+        };
+    }
+
+    let validation = match run_script(&root, Script::Validate, None) {
+        Ok(result) => result,
+        Err(error) => {
+            restore_optional_file(&path, &old);
+            return Err(format!("Настройки не прошли проверку и были отменены: {error}"));
+        }
+    };
+    if !validation.ok {
+        restore_optional_file(&path, &old);
+        return Err(format!(
+            "Настройки не прошли проверку и были отменены:\n{}",
+            short(&format!("{}\n{}", validation.stdout, validation.stderr), 1200)
+        ));
+    }
+    if let Err(error) = git.add_backup_config() {
+        git.unstage_backup_changes();
+        restore_optional_file(&path, &old);
+        return Err(error);
+    }
+    let staged = match git.staged() {
+        Ok(paths) => paths,
+        Err(error) => {
+            git.unstage_backup_changes();
+            restore_optional_file(&path, &old);
+            return Err(error);
+        }
+    };
+    if staged != ["src/data/backup-config.json"] {
+        git.unstage_backup_changes();
+        restore_optional_file(&path, &old);
+        return Err(format!("В индекс попали неожиданные файлы: {}.", staged.join(", ")));
+    }
+    if let Err(error) = git.commit("Настройки резервных копий") {
+        git.unstage_backup_changes();
+        restore_optional_file(&path, &old);
+        return Err(format!("Коммит настроек не удался, изменения отменены: {error}"));
+    }
+    let commit = git.head().ok();
+    match git.push() {
+        Ok(_) => Ok(GitOutcome {
+            ok: true,
+            message: "Настройки резервных копий сохранены и отправлены в git.".into(),
+            details: vec!["Настройки проверены; создан коммит «Настройки резервных копий».".into()],
+            commit,
+            pushed: true,
+        }),
+        Err(error) => Ok(GitOutcome {
+            ok: false,
+            message: "Настройки закоммичены локально, но push не удался.".into(),
+            details: vec![error],
+            commit,
+            pushed: false,
+        }),
+    }
+}
+
+/// Создать резервную копию выбранных ботов, обновить индекс и отправить коммит.
+#[tauri::command]
+pub fn create_backup(
+    input_json: String,
+    app: AppHandle,
+    state: State<AppState>,
+) -> Result<BackupOutcome, String> {
+    require_unlocked(&state)?;
+    let _guard = state.busy.lock().unwrap();
+    let root = find_project(&config_dir(&app)?)?;
+    let input: CreateBackupInput = serde_json::from_str(&input_json)
+        .map_err(|e| format!("Не удалось разобрать данные резервной копии: {e}"))?;
+    if !valid_created_at(&input.created_at) {
+        return Err("Дата копии должна быть ISO 8601 с часовым поясом Минска.".into());
+    }
+    if !["manual", "schedule"].contains(&input.trigger.as_str()) {
+        return Err("Неизвестный тип резервной копии.".into());
+    }
+    let expected_folder = format!(
+        "{}_{}-{}",
+        &input.created_at[..10],
+        &input.created_at[11..13],
+        &input.created_at[14..16]
+    );
+    if input.folder != expected_folder {
+        return Err("Имя папки копии не совпадает с временем создания.".into());
+    }
+    if input.bots.is_empty() || input.all_bots_text.trim().is_empty() {
+        return Err("Нельзя создать пустую резервную копию.".into());
+    }
+    let config_path = data_file(&root, "src/data/backup-config.json")?;
+    let config_text = fs::read_to_string(&config_path)
+        .map_err(|e| format!("Не удалось прочитать backup-config.json: {e}"))?;
+    let mut config: BackupConfig = serde_json::from_str(&config_text)
+        .map_err(|e| format!("Настройки резервов повреждены: {e}"))?;
+    validate_backup_config(&config)?;
+    if input.trigger == "schedule" && !config.enabled {
+        return Err("Резервирование по расписанию выключено.".into());
+    }
+
+    let skills_text = fs::read_to_string(data_file(&root, "src/data/skills.json")?)
+        .map_err(|e| format!("Не удалось прочитать skills.json: {e}"))?;
+    let skills: Value = serde_json::from_str(&skills_text)
+        .map_err(|e| format!("skills.json повреждён: {e}"))?;
+    let current_updated_at = skills.pointer("/meta/updatedAt").and_then(Value::as_str).unwrap_or("");
+    if current_updated_at != input.data_updated_at {
+        return Err("skills.json изменился; обнови данные и сформируй пакеты снова.".into());
+    }
+    let known_bots = skills.pointer("/bots").and_then(Value::as_array)
+        .ok_or("В skills.json отсутствует массив bots.")?;
+    let requested_ids: Vec<&str> = input.bots.iter().map(|bot| bot.id.as_str()).collect();
+    let mut seen_ids = std::collections::HashSet::new();
+    for bot in &input.bots {
+        if !valid_bot_id(&bot.id) || !seen_ids.insert(&bot.id) {
+            return Err(format!("В пакете неверный или повторный id «{}».", bot.id));
+        }
+        let existing = known_bots.iter().find(|item| item.get("id").and_then(Value::as_str) == Some(&bot.id))
+            .ok_or_else(|| format!("Бот «{}» отсутствует в skills.json.", bot.id))?;
+        if existing.pointer("/profile/name").and_then(Value::as_str) != Some(&bot.name) {
+            return Err(format!("Имя бота «{}» не совпадает с skills.json.", bot.id));
+        }
+        if bot.file != format!("bot-{}.md", bot.id) || bot.markdown.trim().is_empty() {
+            return Err(format!("Пакет бота «{}» имеет неверное имя или пустое содержимое.", bot.id));
+        }
+        let rel = format!("backups/{}/{}", input.folder, bot.file);
+        backup_file(&root, &rel)?;
+        if !input.all_bots_text.contains(&bot.markdown) {
+            return Err(format!("Общий пакет не содержит текст бота «{}».", bot.id));
+        }
+    }
+    let expected_ids: Vec<String> = match &config.bots {
+        Value::String(selection) if selection == "all" => known_bots
+            .iter()
+            .filter_map(|bot| bot.get("id").and_then(Value::as_str).map(str::to_string))
+            .collect(),
+        Value::Array(ids) => ids.iter().filter_map(Value::as_str).map(str::to_string).collect(),
+        _ => Vec::new(),
+    };
+    if input.trigger == "schedule" {
+        let selected: std::collections::HashSet<String> =
+            requested_ids.iter().map(|id| id.to_string()).collect();
+        let expected: std::collections::HashSet<String> = expected_ids.into_iter().collect();
+        if selected != expected {
+            return Err("Список ботов в копии не совпадает с настройками расписания.".into());
+        }
+    }
+
+    let packages: Vec<String> = input.bots.iter().map(|bot| bot.markdown.clone())
+        .chain(std::iter::once(input.all_bots_text.clone()))
+        .collect();
+    run_backup_secret_check(&root, &packages)?;
+
+    let index_path = backup_file(&root, "backups/index.json")?;
+    let index_bytes = backup(&index_path)?;
+    let mut index: BackupIndex = match &index_bytes {
+        Some(bytes) => serde_json::from_slice(bytes)
+            .map_err(|e| format!("backups/index.json повреждён: {e}"))?,
+        None => BackupIndex { backups: Vec::new() },
+    };
+    if index.backups.iter().any(|entry| entry.folder == input.folder) {
+        return Err("Для этой минуты уже есть копия. Повтори через минуту.".into());
+    }
+    let folder_path = backup_file(&root, &format!("backups/{}/manifest.json", input.folder))?
+        .parent().unwrap().to_path_buf();
+    if folder_path.exists() {
+        return Err("Папка копии уже существует, создание отменено.".into());
+    }
+
+    let git = Git::new(&root);
+    backup_git_preflight(&git)?;
+    let backups_dir = root.join("backups");
+    let tree_snapshot = snapshot_backup_tree(&backups_dir)?;
+    let config_snapshot = backup(&config_path)?;
+    let manifest_bots: Vec<Value> = input.bots.iter().map(|bot| json!({
+        "id": bot.id,
+        "name": bot.name,
+        "file": bot.file,
+    })).collect();
+    let manifest = json!({
+        "createdAt": input.created_at,
+        "trigger": input.trigger,
+        "bots": manifest_bots,
+        "dataUpdatedAt": input.data_updated_at,
+    });
+    let write_result = (|| -> Result<(), String> {
+        fs::create_dir_all(&folder_path)
+            .map_err(|e| format!("Не удалось создать папку резервной копии: {e}"))?;
+        for bot in &input.bots {
+            let path = backup_file(&root, &format!("backups/{}/{}", input.folder, bot.file))?;
+            fs::write(path, &bot.markdown)
+                .map_err(|e| format!("Не удалось записать пакет «{}»: {e}", bot.file))?;
+        }
+        let all_path = backup_file(&root, &format!("backups/{}/all-bots.md", input.folder))?;
+        fs::write(all_path, &input.all_bots_text)
+            .map_err(|e| format!("Не удалось записать общий пакет: {e}"))?;
+        let manifest_path = backup_file(&root, &format!("backups/{}/manifest.json", input.folder))?;
+        fs::write(&manifest_path, serde_json::to_string_pretty(&manifest).unwrap() + "\n")
+            .map_err(|e| format!("Не удалось записать manifest.json: {e}"))?;
+
+        index.backups.insert(0, BackupIndexEntry {
+            folder: input.folder.clone(),
+            created_at: input.created_at.clone(),
+            trigger: input.trigger.clone(),
+            bot_count: input.bots.len(),
+        });
+        index.backups.sort_by(|a, b| b.created_at.cmp(&a.created_at));
+        let removed: Vec<BackupIndexEntry> = if index.backups.len() > config.keep {
+            index.backups.split_off(config.keep)
+        } else {
+            Vec::new()
+        };
+        for entry in removed {
+            let old_dir = backup_file(&root, &format!("backups/{}/manifest.json", entry.folder))?
+                .parent().unwrap().to_path_buf();
+            if old_dir.exists() {
+                fs::remove_dir_all(old_dir)
+                    .map_err(|e| format!("Не удалось удалить старую копию «{}»: {e}", entry.folder))?;
+            }
+        }
+        let index_text = serde_json::to_string_pretty(&index)
+            .map_err(|e| format!("Не удалось обновить индекс копий: {e}"))? + "\n";
+        fs::write(&index_path, &index_text)
+            .map_err(|e| format!("Не удалось записать индекс копий: {e}"))?;
+        config.last_run_at = Some(input.created_at.clone());
+        let updated_config = serde_json::to_string_pretty(&config)
+            .map_err(|e| format!("Не удалось обновить время последней копии: {e}"))? + "\n";
+        fs::write(&config_path, updated_config)
+            .map_err(|e| format!("Не удалось сохранить время последней копии: {e}"))?;
+        Ok(())
+    })();
+    if let Err(error) = write_result {
+        rollback_backup_folder(&root, &input.folder, &tree_snapshot);
+        restore_optional_file(&config_path, &config_snapshot);
+        return Err(error);
+    }
+
+    let validation = match run_script(&root, Script::Validate, None) {
+        Ok(result) => result,
+        Err(error) => {
+            rollback_backup_folder(&root, &input.folder, &tree_snapshot);
+            restore_optional_file(&config_path, &config_snapshot);
+            return Err(format!("Копия не прошла проверку данных; запись отменена:\n{error}"));
+        }
+    };
+    if !validation.ok {
+        rollback_backup_folder(&root, &input.folder, &tree_snapshot);
+        restore_optional_file(&config_path, &config_snapshot);
+        return Err(format!(
+            "Копия не прошла проверку данных; запись отменена:\n{}",
+            short(&format!("{}\n{}", validation.stdout, validation.stderr), 1200)
+        ));
+    }
+    if let Err(error) = git.add_backup_tree() {
+        git.unstage_backup_changes();
+        rollback_backup_folder(&root, &input.folder, &tree_snapshot);
+        restore_optional_file(&config_path, &config_snapshot);
+        return Err(error);
+    }
+    let staged = match git.staged() {
+        Ok(paths) => paths,
+        Err(error) => {
+            git.unstage_backup_changes();
+            rollback_backup_folder(&root, &input.folder, &tree_snapshot);
+            restore_optional_file(&config_path, &config_snapshot);
+            return Err(error);
+        }
+    };
+    let unexpected: Vec<&String> = staged.iter().filter(|path| !allowed_commit_path(path)).collect();
+    if !unexpected.is_empty() {
+        git.unstage_backup_changes();
+        rollback_backup_folder(&root, &input.folder, &tree_snapshot);
+        restore_optional_file(&config_path, &config_snapshot);
+        return Err(format!("В индекс попали посторонние файлы: {}.", unexpected.iter().map(|p| p.as_str()).collect::<Vec<_>>().join(", ")));
+    }
+    if staged.is_empty() {
+        rollback_backup_folder(&root, &input.folder, &tree_snapshot);
+        restore_optional_file(&config_path, &config_snapshot);
+        return Err("Для коммита резервной копии не найдено файлов.".into());
+    }
+    let message = format!("Резервная копия ботов: {}, ботов {}", &input.created_at[..16].replace('T', " "), input.bots.len());
+    if let Err(error) = git.commit(&message) {
+        git.unstage_backup_changes();
+        rollback_backup_folder(&root, &input.folder, &tree_snapshot);
+        restore_optional_file(&config_path, &config_snapshot);
+        return Err(format!("Коммит резервной копии не удался; запись отменена: {error}"));
+    }
+    let commit = git.head().ok();
+    match git.push() {
+        Ok(_) => Ok(BackupOutcome {
+            outcome: GitOutcome {
+                ok: true,
+                message: format!("Создана копия ботов: {}.", input.bots.len()),
+                details: vec![format!("Коммит {} отправлен в origin/master.", commit.clone().unwrap_or_default())],
+                commit,
+                pushed: true,
+            },
+            config: serde_json::to_string_pretty(&config).unwrap() + "\n",
+            index: serde_json::to_string_pretty(&index).unwrap() + "\n",
+        }),
+        Err(error) => Ok(BackupOutcome {
+            outcome: GitOutcome {
+                ok: false,
+                message: "Копия закоммичена локально, но push не удался.".into(),
+                details: vec![error],
+                commit,
+                pushed: false,
+            },
+            config: serde_json::to_string_pretty(&config).unwrap() + "\n",
+            index: serde_json::to_string_pretty(&index).unwrap() + "\n",
+        }),
+    }
+}
+
+/// Прочитать markdown-файл из каталога резервов после проверки его безопасного пути.
+#[tauri::command]
+pub fn read_backup_file(
+    file: String,
+    app: AppHandle,
+    state: State<AppState>,
+) -> Result<String, String> {
+    require_unlocked(&state)?;
+    let root = find_project(&config_dir(&app)?)?;
+    let path = backup_file(&root, &file)?;
+    fs::read_to_string(path).map_err(|e| format!("Не удалось открыть файл копии: {e}"))
 }
 
 /// Записать нажатия в notes.json, проверить данные, пересобрать dist, commit и push.
