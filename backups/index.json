@@ -1,3 +1,10 @@
 {
-  "backups": []
+  "backups": [
+    {
+      "folder": "2026-12-13_19-26",
+      "createdAt": "2026-12-13T19:26:09+03:00",
+      "trigger": "schedule",
+      "botCount": 13
+    }
+  ]
 }
