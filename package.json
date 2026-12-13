@@ -13,6 +13,7 @@
     "desktop:build": "tauri build"
   },
   "dependencies": {
+    "@tauri-apps/api": "^2.13.0",
     "@xyflow/react": "^12.3.6",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",

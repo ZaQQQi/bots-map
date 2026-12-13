@@ -119,6 +119,10 @@ function packageWarning(text: string): string | null {
 
 let backupInProgress = false;
 
+export function isBackupInProgress(): boolean {
+  return backupInProgress;
+}
+
 async function refreshBackupGitState() {
   const state = await desktopInvoke<{ changedFiles: string[]; ahead: number }>('backup_git_state');
   setBackupGitState(state.changedFiles, state.ahead);

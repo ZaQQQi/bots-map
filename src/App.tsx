@@ -22,6 +22,7 @@ import { DesktopGate } from './components/DesktopGate';
 import { GraphLayoutProvider } from './context/GraphLayoutContext';
 import { SkillsView } from './components/SkillsView';
 import { BackupScheduler } from './components/BackupManager';
+import { CloseDialog } from './components/CloseDialog';
 
 function SectionPage() {
   const { sectionId = 'all' } = useParams();
@@ -88,7 +89,12 @@ export default function App({ boot }: { boot: BootResult }) {
   }, [boot.desktop]);
 
   if (boot.desktop && (!session.pin || !session.pin.unlocked)) {
-    return <PinScreen />;
+    return (
+      <>
+        <PinScreen />
+        <CloseDialog />
+      </>
+    );
   }
 
   const shell = (
@@ -111,5 +117,10 @@ export default function App({ boot }: { boot: BootResult }) {
     </AppProvider>
   );
 
-  return boot.desktop ? <DesktopGate>{shell}</DesktopGate> : shell;
+  return (
+    <>
+      {boot.desktop ? <DesktopGate>{shell}</DesktopGate> : shell}
+      {boot.desktop && <CloseDialog />}
+    </>
+  );
 }

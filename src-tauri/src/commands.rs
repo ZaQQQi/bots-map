@@ -10,6 +10,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager, State};
+use tauri_plugin_window_state::AppHandleExt;
 
 pub struct AppState {
     pub unlocked: Mutex<bool>,
@@ -29,6 +30,28 @@ fn require_unlocked(state: &State<AppState>) -> Result<(), String> {
     } else {
         Err("Сначала введи PIN.".into())
     }
+}
+
+#[tauri::command]
+pub fn window_hide_to_tray(app: AppHandle) -> Result<(), String> {
+    app.save_window_state(crate::WINDOW_STATE_FLAGS)
+        .map_err(|e| format!("Не удалось сохранить состояние окна: {e}"))?;
+    let window = app
+        .get_webview_window("main")
+        .ok_or_else(|| "Главное окно не найдено.".to_string())?;
+    window.hide().map_err(|e| format!("Не удалось свернуть окно в трей: {e}"))
+}
+
+#[tauri::command]
+pub fn app_quit(app: AppHandle, state: State<AppState>) -> Result<(), String> {
+    let _guard = state
+        .busy
+        .try_lock()
+        .map_err(|_| "Идёт сохранение или резервное копирование. Дождись окончания.".to_string())?;
+    app.save_window_state(crate::WINDOW_STATE_FLAGS)
+        .map_err(|e| format!("Не удалось сохранить состояние окна: {e}"))?;
+    app.exit(0);
+    Ok(())
 }
 
 #[derive(Serialize)]
