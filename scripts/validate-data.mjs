@@ -287,10 +287,12 @@ const botsText = readFileSync(dataPath, 'utf8');
 const reportsFile = readJson('reports.json');
 const notesFile = readJson('notes.json');
 const usageFile = readJson('usage.json');
+const skillsFile = readJson('skills.json');
 scanSecrets(botsText, 'bots.json');
 scanSecrets(reportsFile.text, 'reports.json');
 scanSecrets(notesFile.text, 'notes.json');
 scanSecrets(usageFile.text, 'usage.json');
+scanSecrets(skillsFile.text, 'skills.json');
 
 // --- meta.updatedAt
 const updatedAt = checkIsoDate(data.meta?.updatedAt, 'meta.updatedAt');
@@ -689,6 +691,113 @@ if (existsSync(inboxPath)) {
     console.warn(`Предупреждение: inbox/confirmations.json не читается: ${e.message}`);
   }
 }
+
+// --- резерв навыков, рутин и скриптов
+const skills = skillsFile.json;
+if (!skills || typeof skills !== 'object' || Array.isArray(skills)) {
+  fail('skills.json: нужен объект');
+}
+if (typeof skills.meta?.generatedAt !== 'string' || !skills.meta.generatedAt.trim()) {
+  fail('skills.json: meta.generatedAt должен быть непустым');
+}
+if (typeof skills.meta?.updatedAt !== 'string' || !skills.meta.updatedAt.trim()) {
+  fail('skills.json: meta.updatedAt должен быть непустым');
+}
+if (!Array.isArray(skills.meta?.notes) || !skills.meta.notes.every((item) => typeof item === 'string')) {
+  fail('skills.json: meta.notes должен быть массивом строк');
+}
+if (!Array.isArray(skills.bots)) fail('skills.json: нужен массив bots');
+if (!Array.isArray(skills.skillsLibrary)) fail('skills.json: нужен массив skillsLibrary');
+
+const routineStatuses = new Set(Object.keys(skills.labels?.routineStatus ?? {}));
+const scriptStatuses = new Set(Object.keys(skills.labels?.scriptStatus ?? {}));
+const scriptWhere = new Set(Object.keys(skills.labels?.where ?? {}));
+
+checkDuplicates(skills.bots, 'бот навыков', (bot) => bot.id);
+checkDuplicates(skills.skillsLibrary, 'скил в библиотеке', (skill) => skill.id);
+
+const skillsBotIds = new Set();
+const skillIds = new Set(skills.skillsLibrary.map((skill) => skill.id));
+let realRoutines = 0;
+let realScripts = 0;
+let realUnverified = 0;
+
+for (const bot of skills.bots) {
+  if (typeof bot.id !== 'string' || !bot.id.trim()) fail('skills.json: id бота не должен быть пустым');
+  skillsBotIds.add(bot.id);
+  if (typeof bot.profile?.name !== 'string' || !bot.profile.name.trim()) {
+    fail(`skills.json: у бота «${bot.id}» profile.name не должен быть пустым`);
+  }
+  const node = data.nodes.find((item) => item.id === bot.id);
+  if (node && node.type !== 'bot') {
+    fail(`skills.json: узел «${bot.id}» есть в bots.json, но не имеет тип bot`);
+  }
+
+  realRoutines += bot.routines?.length ?? 0;
+  realScripts += bot.scripts?.length ?? 0;
+  realUnverified += bot.unverified?.length ?? 0;
+
+  for (const routine of bot.routines ?? []) {
+    if (!routineStatuses.has(routine.status)) {
+      fail(`skills.json: рутина «${routine.id}» бота «${bot.id}» имеет неизвестный status «${routine.status}»`);
+    }
+    if (typeof routine.verified !== 'boolean') {
+      fail(`skills.json: рутина «${routine.id}» бота «${bot.id}»: verified должен быть boolean`);
+    }
+    if (routine.status === 'unknown' && routine.verified !== false) {
+      fail(`skills.json: рутина «${routine.id}» со status unknown должна иметь verified false`);
+    }
+  }
+
+  for (const script of bot.scripts ?? []) {
+    if (!scriptWhere.has(script.where)) fail(`skills.json: скрипт «${script.path}» имеет неизвестное where «${script.where}»`);
+    if (!scriptStatuses.has(script.status)) fail(`skills.json: скрипт «${script.path}» имеет неизвестный status «${script.status}»`);
+    for (const [field, value] of [['path', script.path], ['purpose', script.purpose], ['launch', script.launch]]) {
+      if (typeof value !== 'string' || !value.trim()) fail(`skills.json: скрипт бота «${bot.id}»: поле ${field} не должно быть пустым`);
+    }
+    if (typeof script.verified !== 'boolean') fail(`skills.json: скрипт «${script.path}»: verified должен быть boolean`);
+    if (script.purpose?.includes('\n') || script.launch?.includes('\n') || script.purpose?.length > 600 || script.launch?.length > 600) {
+      fail(`skills.json: скрипт «${script.path}»: в purpose/launch не должно быть текста кода или длинной строки`);
+    }
+  }
+
+  for (const item of bot.skills ?? []) {
+    if (item.library !== false && !skillIds.has(item.skillId)) {
+      fail(`skills.json: у бота «${bot.id}» skillId «${item.skillId}» отсутствует в skillsLibrary`);
+    }
+  }
+}
+
+for (const skill of skills.skillsLibrary) {
+  if (typeof skill.id !== 'string' || !skill.id.trim()) fail('skills.json: id скила не должен быть пустым');
+  if (typeof skill.fullText !== 'string' || !skill.fullText.trim()) {
+    fail(`skills.json: у скила «${skill.id}» fullText не должен быть пустым`);
+  }
+  if (skill.chars !== skill.fullText.length) {
+    fail(`skills.json: у скила «${skill.id}» chars (${skill.chars}) не совпадает с длиной fullText (${skill.fullText.length})`);
+  }
+  for (const botId of skill.usedBy ?? []) {
+    if (!skillsBotIds.has(botId)) fail(`skills.json: у скила «${skill.id}» usedBy содержит неизвестный bot id «${botId}»`);
+  }
+}
+
+const counts = skills.meta?.counts;
+const expectedCounts = {
+  bots: skills.bots.length,
+  routines: realRoutines,
+  skills: skills.skillsLibrary.length,
+  scripts: realScripts,
+  unverified: realUnverified,
+};
+for (const [key, expected] of Object.entries(expectedCounts)) {
+  if (counts?.[key] !== expected) {
+    fail(`skills.json: meta.counts.${key} (${counts?.[key]}) не совпадает с реальным числом (${expected})`);
+  }
+}
+
+console.log(
+  `Навыки: ботов ${expectedCounts.bots}, рутин ${expectedCounts.routines}, скилов ${expectedCounts.skills}, скриптов ${expectedCounts.scripts}.`,
+);
 
 console.log(
   `Журнал обновлений в порядке: отчётов ${reports.length}, замечаний ${notes.length} (открытых ${

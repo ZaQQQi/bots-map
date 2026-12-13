@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom';
-import { Archive, ClipboardList, FileText, Gauge, Lock, Search } from 'lucide-react';
+import { Archive, BookMarked, ClipboardList, FileText, Gauge, Lock, Search } from 'lucide-react';
 import { data, sectionMenuCount } from '../lib/data';
 import { resolveIcon } from '../lib/icons';
 import { useApp } from '../context/AppContext';
@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { formatDateRu } from '../lib/dates';
 import { useNotes } from '../lib/confirmations';
 import { notesCountByStatus } from '../lib/journal';
+import { skillsData } from '../lib/skills';
 
 const routes: Record<string, string> = {
   all: '/all',
@@ -86,6 +87,16 @@ export function Sidebar() {
           >
             <Gauge size={18} />
             <span>Расход лимита</span>
+          </NavLink>
+        </li>
+        <li className="nav-item">
+          <NavLink
+            to="/skills"
+            className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
+          >
+            <BookMarked size={18} />
+            <span>Навыки</span>
+            <span className="nav-link__count">{skillsData.bots?.length ?? 0}</span>
           </NavLink>
         </li>
         <li className="nav-item">

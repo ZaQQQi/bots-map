@@ -7,6 +7,7 @@ export interface DesktopData {
   bots: unknown;
   notes: unknown;
   reports: unknown;
+  skills: unknown;
   /** путь к папке проекта, для показа в интерфейсе */
   projectDir: string;
 }

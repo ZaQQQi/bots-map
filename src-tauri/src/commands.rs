@@ -121,6 +121,7 @@ pub struct ProjectData {
     bots: String,
     notes: String,
     reports: String,
+    skills: Option<String>,
 }
 
 /// Чтение данных. Доступно и до PIN? Нет: экран PIN показывается раньше, но данные для просмотра
@@ -133,10 +134,18 @@ pub fn read_project_data(app: AppHandle, state: State<AppState>) -> Result<Proje
         let p = data_file(&root, rel)?;
         fs::read_to_string(&p).map_err(|e| format!("не удалось прочитать {rel}: {e}"))
     };
+    let skills = match data_file(&root, "src/data/skills.json") {
+        Ok(p) => match fs::read_to_string(p) {
+            Ok(text) => Some(text),
+            Err(_) => None,
+        },
+        Err(_) => None,
+    };
     Ok(ProjectData {
         bots: read("src/data/bots.json")?,
         notes: read("src/data/notes.json")?,
         reports: read("src/data/reports.json")?,
+        skills,
     })
 }
 

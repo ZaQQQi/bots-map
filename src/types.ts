@@ -338,3 +338,130 @@ export interface UsageWeek {
 export interface UsageFile {
   weeks: UsageWeek[];
 }
+
+/* ===== Резерв навыков, рутин и скриптов ботов ===== */
+
+export type SkillsBotState = 'active' | 'idle' | 'dormant' | 'unknown';
+export type SkillsRoutineStatus = 'active' | 'paused' | 'unknown';
+export type SkillsScriptStatus =
+  | 'running'
+  | 'stopped'
+  | 'manual'
+  | 'scheduled'
+  | 'oneoff'
+  | 'tool'
+  | 'unknown';
+export type SkillsScriptWhere = 'box' | 'pc';
+
+export interface SkillsCounts {
+  bots: number;
+  routines: number;
+  skills: number;
+  scripts: number;
+  unverified: number;
+}
+
+export interface SkillsMeta {
+  title: string;
+  subtitle: string;
+  owner: string;
+  generatedAt: string;
+  updatedAt: string;
+  updatedBy: string;
+  howToUpdate: string;
+  notes: string[];
+  counts: SkillsCounts;
+}
+
+export interface SkillsLabels {
+  routineStatus: Record<SkillsRoutineStatus, string>;
+  scriptStatus: Record<SkillsScriptStatus, string>;
+  where: Record<SkillsScriptWhere, string>;
+  tabs: Record<'description' | 'routines' | 'services' | 'skills' | 'scripts', string>;
+  botState: Record<SkillsBotState, string>;
+  trigger: Record<string, string>;
+}
+
+export interface SkillsRoutine {
+  id: string;
+  title: string;
+  trigger: string;
+  cron: string | null;
+  schedule: string;
+  status: SkillsRoutineStatus;
+  pausedSince: string | null;
+  lastRun: string | null;
+  does: string;
+  note: string;
+  externalId: string | null;
+  verified: boolean;
+  verifiedNote: string;
+}
+
+export interface SkillsService {
+  name: string;
+  kind: string;
+}
+
+export interface SkillsBotSkill {
+  skillId: string;
+  library?: boolean;
+  note: string;
+}
+
+export interface SkillsScript {
+  path: string;
+  where: SkillsScriptWhere;
+  language: string;
+  purpose: string;
+  launch: string;
+  status: SkillsScriptStatus;
+  statusNote: string;
+  verified: boolean;
+}
+
+export interface SkillsBot {
+  id: string;
+  agentShortId: string;
+  profile: {
+    name: string;
+    title: string;
+    description: string;
+    category: string;
+    state: SkillsBotState;
+  };
+  summary: string;
+  duties: string[];
+  routines: SkillsRoutine[];
+  services: SkillsService[];
+  skills: SkillsBotSkill[];
+  scripts: SkillsScript[];
+  unverified: string[];
+}
+
+export interface SkillsHelperFile {
+  path: string;
+  exists: boolean;
+  note: string;
+}
+
+export interface SkillLib {
+  id: string;
+  folder: string;
+  name: string;
+  description: string;
+  versionNote: string;
+  usedBy: string[];
+  usageVerified: boolean;
+  usageNote: string;
+  helperFiles: SkillsHelperFile[];
+  chars: number;
+  fullText: string;
+}
+
+export interface SkillsFile {
+  meta: SkillsMeta;
+  labels: SkillsLabels;
+  bots: SkillsBot[];
+  skillsLibrary: SkillLib[];
+}

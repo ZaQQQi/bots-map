@@ -6,7 +6,12 @@ use std::path::{Path, PathBuf};
 
 pub const DEFAULT_PROJECT_DIR: &str = r"D:\Progect\Bots Map";
 
-pub const DATA_FILES: [&str; 3] = ["src/data/bots.json", "src/data/notes.json", "src/data/reports.json"];
+pub const DATA_FILES: [&str; 4] = [
+    "src/data/bots.json",
+    "src/data/notes.json",
+    "src/data/reports.json",
+    "src/data/skills.json",
+];
 
 /// Проверка, что это папка проекта: package.json с "name": "bots-map" и есть src/data/notes.json.
 pub fn is_project_dir(dir: &Path) -> bool {

@@ -20,6 +20,7 @@ import { PinScreen } from './components/PinScreen';
 import { DesktopBar } from './components/DesktopBar';
 import { DesktopGate } from './components/DesktopGate';
 import { GraphLayoutProvider } from './context/GraphLayoutContext';
+import { SkillsView } from './components/SkillsView';
 
 function SectionPage() {
   const { sectionId = 'all' } = useParams();
@@ -70,6 +71,8 @@ function AppRoutes() {
       <Route path="/reports" element={<ReportsView />} />
       <Route path="/reports/:reportId" element={<ReportsView />} />
       <Route path="/usage" element={<UsageView />} />
+      <Route path="/skills" element={<SkillsView />} />
+      <Route path="/skills/:botId" element={<SkillsView />} />
       <Route path="/notes" element={<NotesView />} />
       <Route path="/archive" element={<ArchiveView />} />
       <Route path="/:sectionId" element={<SectionPage />} />
