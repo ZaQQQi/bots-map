@@ -4,5 +4,6 @@
   "time": "22:30",
   "bots": "all",
   "keep": 12,
-  "lastRunAt": null
+  "lastScheduledRunAt": null,
+  "lastManualRunAt": null
 }

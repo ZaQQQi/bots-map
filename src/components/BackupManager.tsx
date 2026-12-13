@@ -4,11 +4,15 @@ import { findSecret } from '../../scripts/secret-scan.mjs';
 import { createAllBotsPackage, createBotPackage } from '../lib/botPackage';
 import {
   getBackupSnapshot,
+  parseBackupConfig,
+  parseBackupIndex,
   setBackupData,
+  setBackupGitState,
   setBackupStatus,
   subscribeBackups,
 } from '../lib/backups';
 import { desktopInvoke, isDesktop, type GitOutcome } from '../lib/desktop';
+import { lastDueDeadline, shouldRunSchedule } from '../lib/backupSchedule.mjs';
 import { skillsData } from '../lib/skills';
 import { useSession } from '../lib/desktopSession';
 import type { BackupConfig, BackupDay, BackupIndex, BackupTrigger, SkillsBot } from '../types';
@@ -72,13 +76,6 @@ function getMinskTime(date: Date) {
   };
 }
 
-function scheduleDeadline(config: BackupConfig, now: Date): number | null {
-  if (!config.enabled) return null;
-  const local = getMinskTime(now);
-  if (!config.days.includes(local.day) || local.timeText < config.time) return null;
-  return Date.parse(`${local.dateText}T${config.time}:00+03:00`);
-}
-
 async function copyText(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {
@@ -122,10 +119,31 @@ function packageWarning(text: string): string | null {
 
 let backupInProgress = false;
 
+async function refreshBackupGitState() {
+  const state = await desktopInvoke<{ changedFiles: string[]; ahead: number }>('backup_git_state');
+  setBackupGitState(state.changedFiles, state.ahead);
+  return state;
+}
+
+async function reloadBackupData() {
+  const data = await desktopInvoke<{
+    backupConfig: string | null;
+    backupIndex: string | null;
+    backupChanges: string[];
+    backupAhead: number;
+  }>('read_project_data');
+  setBackupData(parseBackupConfig(data.backupConfig), parseBackupIndex(data.backupIndex));
+  setBackupGitState(data.backupChanges, data.backupAhead);
+}
+
 async function saveBackup(trigger: BackupTrigger, bots: SkillsBot[]): Promise<string> {
   if (!isDesktop()) throw new Error('Создание резервных копий доступно только в десктопе.');
   if (backupInProgress) throw new Error('Создание другой резервной копии уже выполняется.');
   if (bots.length === 0) throw new Error('Выбери хотя бы одного бота для копии.');
+  const gitState = await refreshBackupGitState();
+  if (gitState.changedFiles.length) {
+    throw new Error(`Незавершённые изменения резервной копии:\n${gitState.changedFiles.join('\n')}`);
+  }
   const now = new Date();
   const minsk = getMinskTime(now);
   if (getBackupSnapshot().index.backups.some((entry) => entry.folder === minsk.folder)) {
@@ -159,13 +177,14 @@ async function saveBackup(trigger: BackupTrigger, bots: SkillsBot[]): Promise<st
       config: string;
       index: string;
     }>('create_backup', { inputJson: JSON.stringify(input) });
-    const updatedConfig = JSON.parse(result.config) as BackupConfig;
+    const updatedConfig = parseBackupConfig(result.config);
     const updatedIndex = JSON.parse(result.index) as BackupIndex;
     setBackupData(updatedConfig, updatedIndex);
     const resultText = result.outcome.ok
       ? result.outcome.message
       : `${result.outcome.message} ${result.outcome.details.join(' ')}`;
     setBackupStatus(resultText);
+    await refreshBackupGitState();
     return resultText;
   } catch (e) {
     const error = e instanceof Error ? e.message : String(e);
@@ -374,6 +393,13 @@ function BackupManager() {
     : allBots.filter((bot) => draft.bots.includes(bot.id));
 
   useEffect(() => setDraft(snapshot.config), [snapshot.config]);
+  useEffect(() => {
+    if (desktop && unlocked) {
+      void refreshBackupGitState().catch((e: unknown) => {
+        setBackupStatus(e instanceof Error ? e.message : String(e));
+      });
+    }
+  }, [desktop, unlocked]);
 
   const create = async (trigger: BackupTrigger, bots: SkillsBot[]) => {
     if (!desktop || !unlocked || busy) return;
@@ -412,15 +438,32 @@ function BackupManager() {
       const outcome = await desktopInvoke<GitOutcome>('save_backup_config', {
         configJson: JSON.stringify(draft),
       });
-      await desktopInvoke('read_project_data').then((data: unknown) => {
-        const result = data as { backupConfig: string | null; backupIndex: string | null };
-        if (result.backupConfig && result.backupIndex) {
-          setBackupData(JSON.parse(result.backupConfig) as BackupConfig, JSON.parse(result.backupIndex) as BackupIndex);
-        }
-      });
+      await reloadBackupData();
+      await refreshBackupGitState();
       setMessage(outcome.message);
     } catch (e) {
       setMessage(e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const runGitRecovery = async (command: 'recover_backup_changes' | 'discard_backup_changes' | 'retry_backup_push') => {
+    if (!desktop || !unlocked || busy) return;
+    setBusy(true);
+    setMessage(command === 'recover_backup_changes'
+      ? 'Проверяю и сохраняю незавершённую копию…'
+      : command === 'discard_backup_changes'
+        ? 'Откатываю незавершённые изменения…'
+        : 'Отправляю локальную копию…');
+    try {
+      const outcome = await desktopInvoke<GitOutcome>(command);
+      setMessage(`${outcome.message}${outcome.details.length ? ` ${outcome.details.join(' ')}` : ''}`);
+      await reloadBackupData();
+      await refreshBackupGitState();
+    } catch (e) {
+      setMessage(e instanceof Error ? e.message : String(e));
+      await refreshBackupGitState();
     } finally {
       setBusy(false);
     }
@@ -439,6 +482,31 @@ function BackupManager() {
         {!desktop && <span className="skills-muted">Запись копий доступна в десктопе после ввода PIN.</span>}
       </div>
       {snapshot.error && <p className="skills-error" role="alert">{snapshot.error}</p>}
+      {snapshot.changedFiles.length > 0 && (
+        <div className="skills-error" role="alert">
+          <strong>Незавершённые изменения резервных копий. Выбери действие:</strong>
+          <ul>{snapshot.changedFiles.map((file) => <li key={file}><code>{file}</code></li>)}</ul>
+          <div className="skills-backup-actions">
+            <button type="button" className="skills-copy" disabled={busy || !desktop || !unlocked} onClick={() => void runGitRecovery('recover_backup_changes')}>
+              <Save size={14} /> Дозакоммитить
+            </button>
+            <button type="button" className="skills-copy" disabled={busy || !desktop || !unlocked} onClick={() => void runGitRecovery('discard_backup_changes')}>
+              Откатить
+            </button>
+          </div>
+        </div>
+      )}
+      {snapshot.ahead > 0 && (
+        <div className="skills-backup-message" role="status">
+          <span>Локальная ветка содержит {snapshot.ahead} непереданных коммит(а).</span>
+          <button type="button" className="skills-copy" disabled={busy || !desktop || !unlocked} onClick={() => void runGitRecovery('retry_backup_push')}>
+            Отправить ещё раз
+          </button>
+        </div>
+      )}
+      <p className="skills-muted">
+        Последняя по расписанию: {snapshot.config.lastScheduledRunAt ?? 'не было'}; вручную: {snapshot.config.lastManualRunAt ?? 'не было'}.
+      </p>
       <fieldset disabled={!desktop || !unlocked || busy} className="skills-backup-settings">
         <label className="skills-backup-enabled">
           <input
@@ -520,7 +588,7 @@ function BackupManager() {
 export function BackupScheduler() {
   const session = useSession();
   const allBots = skillsData.bots ?? [];
-  const attemptedDeadlineRef = useRef<number | null>(null);
+  const attemptedDeadlineRef = useRef<{ deadline: number; attemptedAt: number } | null>(null);
   const desktop = session.desktop;
   const unlocked = !!session.pin?.unlocked;
   useEffect(() => {
@@ -529,17 +597,22 @@ export function BackupScheduler() {
     const checkSchedule = async () => {
       if (!active || backupInProgress) return;
       const config = getBackupSnapshot().config;
-      const deadline = scheduleDeadline(config, new Date());
-      if (deadline === null || attemptedDeadlineRef.current === deadline) return;
-      if (config.lastRunAt && Date.parse(config.lastRunAt) >= deadline) return;
-      attemptedDeadlineRef.current = deadline;
+      const now = Date.now();
+      const deadline = config.enabled
+        ? lastDueDeadline(config.days, config.time, now)
+        : null;
+      if (deadline === null) return;
+      if (!shouldRunSchedule(config.lastScheduledRunAt, deadline)) return;
+      const previousAttempt = attemptedDeadlineRef.current;
+      if (previousAttempt && previousAttempt.deadline === deadline && now - previousAttempt.attemptedAt < 15 * 60_000) return;
+      attemptedDeadlineRef.current = { deadline, attemptedAt: now };
       const bots = config.bots === 'all'
         ? allBots
         : allBots.filter((bot) => config.bots.includes(bot.id));
       try {
         await saveBackup('schedule', bots);
-      } catch {
-        // The user-visible failure is preserved in the backup status message.
+      } catch (error) {
+        setBackupStatus(`Не удалось создать резервную копию: ${error instanceof Error ? error.message : String(error)}`);
       }
     };
     void checkSchedule();

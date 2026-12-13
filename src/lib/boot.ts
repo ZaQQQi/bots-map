@@ -3,7 +3,7 @@ import { desktopInvoke, isDesktop } from './desktop';
 import { setBotsData } from './data';
 import { setJournalData } from './journal';
 import { setSkillsData } from './skills';
-import { parseBackupConfig, parseBackupIndex, setBackupData, setBackupError } from './backups';
+import { parseBackupConfig, parseBackupIndex, setBackupData, setBackupError, setBackupGitState } from './backups';
 import type { BotsData, Note, NotesFile, Report, ReportsFile, SkillsFile } from '../types';
 
 export interface BootResult {
@@ -21,6 +21,8 @@ export async function loadDesktopData(): Promise<string | null> {
       skills: string | null;
       backupConfig: string | null;
       backupIndex: string | null;
+      backupChanges: string[];
+      backupAhead: number;
     }>('read_project_data');
     const bots = JSON.parse(d.bots) as BotsData;
     const notes = (JSON.parse(d.notes) as NotesFile).notes as Note[];
@@ -36,6 +38,7 @@ export async function loadDesktopData(): Promise<string | null> {
     }
     try {
       setBackupData(parseBackupConfig(d.backupConfig), parseBackupIndex(d.backupIndex));
+      setBackupGitState(d.backupChanges, d.backupAhead);
     } catch (e) {
       setBackupError(`Не удалось прочитать настройки резервирования: ${e instanceof Error ? e.message : String(e)}`);
     }

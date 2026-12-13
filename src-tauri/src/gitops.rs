@@ -87,6 +87,20 @@ impl Git {
         }
     }
 
+    pub fn pull_rebase(&self) -> Result<String, String> {
+        let o = self.run(&["pull", "--rebase", "origin", "master"])?;
+        if o.ok {
+            Ok(clean(&format!("{}{}", o.stdout, o.stderr)))
+        } else {
+            Err(format!("git pull --rebase не удался: {}", clean(&format!("{}{}", o.stdout, o.stderr))))
+        }
+    }
+
+    pub fn ahead_count(&self) -> Result<usize, String> {
+        let value = self.ok_or_err(&["rev-list", "--count", "origin/master..HEAD"], "git rev-list")?;
+        value.trim().parse::<usize>().map_err(|e| format!("не удалось разобрать число локальных коммитов: {e}"))
+    }
+
     pub fn add(&self, path: &str, force: bool) -> Result<(), String> {
         if !ALLOWED_COMMIT_FILES.contains(&path) {
             return Err(format!("файл «{path}» нельзя добавлять в коммит"));
@@ -109,6 +123,7 @@ impl Git {
     }
 
     pub fn add_backup_tree(&self) -> Result<(), String> {
+        // -A нужен, чтобы в резервном коммите учитывались удаления старых копий по retention.
         self.ok_or_err(
             &["add", "-A", "--", "backups/", "src/data/backup-config.json"],
             "git add резервных копий",
@@ -118,6 +133,22 @@ impl Git {
 
     pub fn unstage_backup_changes(&self) {
         let _ = self.run(&["reset", "--", "backups/", "src/data/backup-config.json"]);
+    }
+
+    pub fn restore_backup_changes(&self) -> Result<(), String> {
+        self.ok_or_err(
+            &["restore", "--source=HEAD", "--staged", "--worktree", "--", "backups/", "src/data/backup-config.json"],
+            "git restore резервных копий",
+        )
+        .map(|_| ())
+    }
+
+    pub fn clean_backup_untracked(&self) -> Result<(), String> {
+        self.ok_or_err(
+            &["clean", "-fd", "--", "backups/", "src/data/backup-config.json"],
+            "git clean неотслеживаемых резервных копий",
+        )
+        .map(|_| ())
     }
 
     /// Коммит только того, что в индексе. Сообщение формирует приложение.

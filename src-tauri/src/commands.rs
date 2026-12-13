@@ -1,6 +1,6 @@
 //! Команды, которые вызывает интерфейс. Запись и git доступны только после ввода PIN.
 
-use crate::gitops::{allowed_commit_path, blocking_changes, Git, ALLOWED_COMMIT_FILES};
+use crate::gitops::{allowed_commit_path, blocking_changes, Change, Git, ALLOWED_COMMIT_FILES};
 use crate::nodeops::{run_script, Script};
 use crate::pin::{PinStore, UnlockResult};
 use crate::project::{backup_file, data_file, find_project};
@@ -127,6 +127,10 @@ pub struct ProjectData {
     backup_config: Option<String>,
     #[serde(rename = "backupIndex")]
     backup_index: Option<String>,
+    #[serde(rename = "backupChanges")]
+    backup_changes: Vec<String>,
+    #[serde(rename = "backupAhead")]
+    backup_ahead: usize,
 }
 
 /// Чтение данных. Доступно и до PIN? Нет: экран PIN показывается раньше, но данные для просмотра
@@ -151,6 +155,8 @@ pub fn read_project_data(app: AppHandle, state: State<AppState>) -> Result<Proje
         Ok(path) => read_optional_path(&path, "backups/index.json")?,
         Err(_) => None,
     };
+    let git = Git::new(&root);
+    let (backup_changes, backup_ahead) = backup_git_summary(&git, &root)?;
     Ok(ProjectData {
         bots: read("src/data/bots.json")?,
         notes: read("src/data/notes.json")?,
@@ -158,7 +164,64 @@ pub fn read_project_data(app: AppHandle, state: State<AppState>) -> Result<Proje
         skills,
         backup_config,
         backup_index,
+        backup_changes,
+        backup_ahead,
     })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BackupGitState {
+    changed_files: Vec<String>,
+    ahead: usize,
+}
+
+fn is_reserved_backup_path(root: &Path, path: &str) -> Result<bool, String> {
+    if path == "src/data/backup-config.json" {
+        let config_path = data_file(root, path)?;
+        match fs::symlink_metadata(&config_path) {
+            Ok(metadata) if metadata.file_type().is_symlink() => {
+                return Err("Символическая ссылка вместо backup-config.json запрещена.".into());
+            }
+            Ok(_) => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(format!("Не удалось проверить backup-config.json: {error}")),
+        }
+        return Ok(true);
+    }
+    if path.starts_with("backups/") {
+        backup_file(root, path)?;
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+fn backup_git_summary(git: &Git, root: &Path) -> Result<(Vec<String>, usize), String> {
+    let changes = git.changes()?;
+    let mut files = Vec::new();
+    for change in changes {
+        if is_reserved_backup_path(root, &change.path)? {
+            files.push(format!("{} {}", change.code, change.path));
+        }
+    }
+    files.sort();
+    let ahead = if git.branch()? == "master" {
+        git.ahead_count()?
+    } else {
+        0
+    };
+    Ok((files, ahead))
+}
+
+#[tauri::command]
+pub fn backup_git_state(
+    app: AppHandle,
+    state: State<AppState>,
+) -> Result<BackupGitState, String> {
+    require_unlocked(&state)?;
+    let root = find_project(&config_dir(&app)?)?;
+    let (changed_files, ahead) = backup_git_summary(&Git::new(&root), &root)?;
+    Ok(BackupGitState { changed_files, ahead })
 }
 
 fn read_optional_data(root: &Path, rel: &str) -> Result<Option<String>, String> {
@@ -216,7 +279,9 @@ struct BackupConfig {
     time: String,
     bots: Value,
     keep: usize,
-    last_run_at: Option<String>,
+    #[serde(alias = "lastRunAt")]
+    last_scheduled_run_at: Option<String>,
+    last_manual_run_at: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -298,9 +363,14 @@ fn validate_backup_config(config: &BackupConfig) -> Result<(), String> {
         }
         _ => return Err("Для выбора ботов укажи «all» или массив id.".into()),
     }
-    if let Some(last_run) = &config.last_run_at {
+    if let Some(last_run) = &config.last_scheduled_run_at {
         if !valid_created_at(last_run) {
-            return Err("lastRunAt должен быть датой и временем ISO 8601 с часовым поясом.".into());
+            return Err("lastScheduledRunAt должен быть датой и временем ISO 8601 с часовым поясом.".into());
+        }
+    }
+    if let Some(last_run) = &config.last_manual_run_at {
+        if !valid_created_at(last_run) {
+            return Err("lastManualRunAt должен быть датой и временем ISO 8601 с часовым поясом.".into());
         }
     }
     Ok(())
@@ -455,6 +525,201 @@ fn run_backup_secret_check(root: &Path, packages: &[String]) -> Result<(), Strin
             "Копирование остановлено проверкой на секреты:\n{}",
             short(&format!("{}\n{}", checked.stdout, checked.stderr), 1200)
         ))
+    }
+}
+
+fn reserved_backup_changes(git: &Git, root: &Path) -> Result<Vec<Change>, String> {
+    let changes = git.changes()?;
+    let mut reserved = Vec::new();
+    for change in changes {
+        if is_reserved_backup_path(root, &change.path)? {
+            reserved.push(change);
+        }
+    }
+    Ok(reserved)
+}
+
+fn backup_change_names(changes: &[Change]) -> Vec<String> {
+    changes.iter().map(|change| format!("{} {}", change.code, change.path)).collect()
+}
+
+fn recovery_preflight(git: &Git, root: &Path) -> Result<Vec<Change>, String> {
+    if git.branch()? != "master" {
+        return Err("Восстановление резервных копий доступно только в ветке master.".into());
+    }
+    let changes = git.changes()?;
+    let blocking = blocking_changes(&changes);
+    if !blocking.is_empty() {
+        return Err(format!("Есть незакоммиченные посторонние изменения:\n{}", blocking.join("\n")));
+    }
+    let reserved = reserved_backup_changes(git, root)?;
+    let staged = git.staged()?;
+    let mut staged_foreign = Vec::new();
+    for path in &staged {
+        if !is_reserved_backup_path(root, path)? {
+            staged_foreign.push(path);
+        }
+    }
+    if !staged_foreign.is_empty() {
+        return Err(format!("В индексе есть посторонние файлы: {}.", staged_foreign.iter().map(|p| p.as_str()).collect::<Vec<_>>().join(", ")));
+    }
+    Ok(reserved)
+}
+
+fn collect_backup_markdown(root: &Path) -> Result<Vec<String>, String> {
+    fn walk(root: &Path, dir: &Path, files: &mut Vec<String>) -> Result<(), String> {
+        if !dir.exists() {
+            return Ok(());
+        }
+        for item in fs::read_dir(dir).map_err(|e| format!("не удалось прочитать {}: {e}", dir.display()))? {
+            let item = item.map_err(|e| format!("не удалось прочитать содержимое backups/: {e}"))?;
+            let path = item.path();
+            let kind = item.file_type().map_err(|e| format!("не удалось проверить {}: {e}", path.display()))?;
+            if kind.is_symlink() {
+                return Err(format!("В backups/ обнаружена символическая ссылка: {}", path.display()));
+            }
+            if kind.is_dir() {
+                walk(root, &path, files)?;
+            } else if kind.is_file() && path.extension().and_then(|ext| ext.to_str()) == Some("md") {
+                let relative = path.strip_prefix(root).map_err(|e| format!("неверный путь резервного файла: {e}"))?;
+                let relative = relative.to_str().ok_or("Путь резервного файла имеет неподдерживаемые символы.")?.replace('\\', "/");
+                backup_file(root, &relative)?;
+                files.push(fs::read_to_string(path).map_err(|e| format!("не удалось прочитать {relative}: {e}"))?);
+            }
+        }
+        Ok(())
+    }
+
+    let mut files = Vec::new();
+    walk(root, &root.join("backups"), &mut files)?;
+    Ok(files)
+}
+
+fn retry_push(git: &Git) -> Result<String, String> {
+    match git.push() {
+        Ok(output) => Ok(output),
+        Err(first_error) => {
+            let lower = first_error.to_lowercase();
+            if !(lower.contains("rejected")
+                || lower.contains("non-fast-forward")
+                || lower.contains("fetch first")
+                || lower.contains("fetch_first"))
+            {
+                return Err(first_error);
+            }
+            git.pull_rebase()?;
+            git.push()
+        }
+    }
+}
+
+fn recovery_outcome(message: String, ok: bool, commit: Option<String>, details: Vec<String>) -> GitOutcome {
+    GitOutcome { ok, message, details, commit, pushed: ok }
+}
+
+#[tauri::command]
+pub fn recover_backup_changes(
+    app: AppHandle,
+    state: State<AppState>,
+) -> Result<GitOutcome, String> {
+    require_unlocked(&state)?;
+    let _guard = state.busy.lock().unwrap();
+    let root = find_project(&config_dir(&app)?)?;
+    let git = Git::new(&root);
+    let changes = recovery_preflight(&git, &root)?;
+    if changes.is_empty() {
+        return Ok(recovery_outcome("Незавершённых изменений резервных копий нет.".into(), true, None, Vec::new()));
+    }
+    run_backup_secret_check(&root, &collect_backup_markdown(&root)?)?;
+    let validation = run_script(&root, Script::Validate, None)?;
+    if !validation.ok {
+        return Err(format!(
+            "Резервные копии не прошли проверку данных:\n{}",
+            short(&format!("{}\n{}", validation.stdout, validation.stderr), 1200)
+        ));
+    }
+    git.add_backup_tree()?;
+    let staged = git.staged()?;
+    let mut unexpected = Vec::new();
+    for path in &staged {
+        if !is_reserved_backup_path(&root, path)? {
+            unexpected.push(path);
+        }
+    }
+    if !unexpected.is_empty() {
+        git.unstage_backup_changes();
+        return Err(format!("В индекс попали посторонние файлы: {}.", unexpected.iter().map(|p| p.as_str()).collect::<Vec<_>>().join(", ")));
+    }
+    if staged.is_empty() {
+        return Err("Для восстановления не найдено файлов для коммита.".into());
+    }
+    if let Err(error) = git.commit("Резервная копия ботов: восстановлено после сбоя") {
+        git.unstage_backup_changes();
+        return Err(format!("Коммит восстановления не удался: {error}"));
+    }
+    let commit = git.head().ok();
+    match git.push() {
+        Ok(_) => Ok(recovery_outcome(
+            "Незавершённая копия проверена, закоммичена и отправлена.".into(),
+            true,
+            commit,
+            Vec::new(),
+        )),
+        Err(error) => Ok(recovery_outcome(
+            "Копия сохранена локально, не отправлена.".into(),
+            false,
+            commit,
+            vec![error],
+        )),
+    }
+}
+
+#[tauri::command]
+pub fn discard_backup_changes(
+    app: AppHandle,
+    state: State<AppState>,
+) -> Result<GitOutcome, String> {
+    require_unlocked(&state)?;
+    let _guard = state.busy.lock().unwrap();
+    let root = find_project(&config_dir(&app)?)?;
+    let git = Git::new(&root);
+    let changes = recovery_preflight(&git, &root)?;
+    if changes.is_empty() {
+        return Ok(recovery_outcome("Незавершённых изменений резервных копий нет.".into(), true, None, Vec::new()));
+    }
+    git.restore_backup_changes()?;
+    git.clean_backup_untracked()?;
+    Ok(recovery_outcome("Незавершённые изменения резервных копий откачены к HEAD.".into(), true, None, Vec::new()))
+}
+
+#[tauri::command]
+pub fn retry_backup_push(
+    app: AppHandle,
+    state: State<AppState>,
+) -> Result<GitOutcome, String> {
+    require_unlocked(&state)?;
+    let _guard = state.busy.lock().unwrap();
+    let root = find_project(&config_dir(&app)?)?;
+    let git = Git::new(&root);
+    if git.branch()? != "master" {
+        return Err("Отправка резервных копий доступна только в ветке master.".into());
+    }
+    let changes = git.changes()?;
+    if changes.iter().any(|change| change.code != "??")
+        || !reserved_backup_changes(&git, &root)?.is_empty()
+        || !git.staged()?.is_empty()
+    {
+        return Err("Сначала разберись с незакоммиченными изменениями.".into());
+    }
+    let commit = git.head().ok();
+    match retry_push(&git) {
+        Ok(_) => Ok(recovery_outcome("Локальные коммиты отправлены в origin/master.".into(), true, commit, Vec::new())),
+        Err(error) => Ok(recovery_outcome(
+            "Копия сохранена локально, не отправлена.".into(),
+            false,
+            commit,
+            vec![error],
+        )),
     }
 }
 
@@ -703,7 +968,11 @@ pub fn create_backup(
             .map_err(|e| format!("Не удалось обновить индекс копий: {e}"))? + "\n";
         fs::write(&index_path, &index_text)
             .map_err(|e| format!("Не удалось записать индекс копий: {e}"))?;
-        config.last_run_at = Some(input.created_at.clone());
+        if input.trigger == "schedule" {
+            config.last_scheduled_run_at = Some(input.created_at.clone());
+        } else {
+            config.last_manual_run_at = Some(input.created_at.clone());
+        }
         let updated_config = serde_json::to_string_pretty(&config)
             .map_err(|e| format!("Не удалось обновить время последней копии: {e}"))? + "\n";
         fs::write(&config_path, updated_config)
@@ -782,7 +1051,7 @@ pub fn create_backup(
         Err(error) => Ok(BackupOutcome {
             outcome: GitOutcome {
                 ok: false,
-                message: "Копия закоммичена локально, но push не удался.".into(),
+                message: "Копия сохранена локально, не отправлена.".into(),
                 details: vec![error],
                 commit,
                 pushed: false,
@@ -824,6 +1093,13 @@ pub fn save_notes_and_publish(
         return Err(format!("Текущая ветка «{branch}», а сохранять можно только в master."));
     }
     let before = git.changes()?;
+    let pending_backups = reserved_backup_changes(&git, &root)?;
+    if !pending_backups.is_empty() {
+        return Err(format!(
+            "Незавершённые изменения резервных копий:\n{}",
+            backup_change_names(&pending_backups).join("\n")
+        ));
+    }
     let blocking = blocking_changes(&before);
     if !blocking.is_empty() {
         return Err(format!(
@@ -1024,4 +1300,31 @@ pub fn refresh_from_git(app: AppHandle, state: State<AppState>) -> Result<GitOut
         commit: Some(head_after),
         pushed: false,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn legacy_backup_timestamp_migrates_to_scheduled_field() {
+        let config: BackupConfig = serde_json::from_value(json!({
+            "enabled": false,
+            "days": ["fri"],
+            "time": "22:30",
+            "bots": "all",
+            "keep": 12,
+            "lastRunAt": "2026-12-11T22:30:00+03:00"
+        }))
+        .unwrap();
+        assert_eq!(
+            config.last_scheduled_run_at.as_deref(),
+            Some("2026-12-11T22:30:00+03:00")
+        );
+        assert_eq!(config.last_manual_run_at, None);
+        let saved = serde_json::to_value(config).unwrap();
+        assert!(saved.get("lastRunAt").is_none());
+        assert!(saved.get("lastScheduledRunAt").is_some());
+        assert!(saved.get("lastManualRunAt").is_some());
+    }
 }

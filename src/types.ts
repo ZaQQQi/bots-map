@@ -475,7 +475,8 @@ export interface BackupConfig {
   time: string;
   bots: 'all' | string[];
   keep: number;
-  lastRunAt: string | null;
+  lastScheduledRunAt: string | null;
+  lastManualRunAt: string | null;
 }
 
 export interface BackupIndexEntry {

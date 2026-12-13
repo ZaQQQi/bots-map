@@ -803,11 +803,24 @@ if (typeof backupConfig.time !== 'string' || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test
 if (!Number.isInteger(backupConfig.keep) || backupConfig.keep < 1 || backupConfig.keep > 100) {
   fail('backup-config.json: keep должен быть целым числом от 1 до 100');
 }
-if (backupConfig.lastRunAt !== null
-  && (typeof backupConfig.lastRunAt !== 'string'
-    || !isoDateTimeRe.test(backupConfig.lastRunAt)
-    || Number.isNaN(Date.parse(backupConfig.lastRunAt)))) {
-  fail('backup-config.json: lastRunAt должен быть null или датой и временем ISO 8601 с часовым поясом');
+const hasLegacyBackupRunAt = Object.prototype.hasOwnProperty.call(backupConfig, 'lastRunAt');
+const hasScheduledBackupRunAt = Object.prototype.hasOwnProperty.call(backupConfig, 'lastScheduledRunAt');
+const hasManualBackupRunAt = Object.prototype.hasOwnProperty.call(backupConfig, 'lastManualRunAt');
+if (hasLegacyBackupRunAt && hasScheduledBackupRunAt) {
+  fail('backup-config.json: нельзя одновременно задавать lastRunAt и lastScheduledRunAt');
+}
+if (!hasLegacyBackupRunAt && (!hasScheduledBackupRunAt || !hasManualBackupRunAt)) {
+  fail('backup-config.json: нужны lastScheduledRunAt и lastManualRunAt');
+}
+const scheduledRunAt = backupConfig.lastScheduledRunAt ?? backupConfig.lastRunAt ?? null;
+for (const [field, value] of [
+  ['lastScheduledRunAt', scheduledRunAt],
+  ['lastManualRunAt', backupConfig.lastManualRunAt ?? null],
+]) {
+  if (value !== null
+    && (typeof value !== 'string' || !isoDateTimeRe.test(value) || Number.isNaN(Date.parse(value)))) {
+    fail(`backup-config.json: ${field} должен быть null или датой и временем ISO 8601 с часовым поясом`);
+  }
 }
 if (backupConfig.bots !== 'all') {
   if (!Array.isArray(backupConfig.bots)) fail('backup-config.json: bots должен быть all или массивом id');

@@ -9,8 +9,17 @@ export interface BackupSnapshot {
   index: BackupIndex;
   error: string | null;
   status: string;
+  changedFiles: string[];
+  ahead: number;
 }
-let snapshot: BackupSnapshot = { config: backupConfig, index: backupIndex, error: null, status: '' };
+let snapshot: BackupSnapshot = {
+  config: backupConfig,
+  index: backupIndex,
+  error: null,
+  status: '',
+  changedFiles: [],
+  ahead: 0,
+};
 
 const listeners = new Set<() => void>();
 
@@ -25,6 +34,8 @@ export function notifyBackupsChanged() {
     index: backupIndex,
     error: snapshot.error,
     status: snapshot.status,
+    changedFiles: snapshot.changedFiles,
+    ahead: snapshot.ahead,
   };
   listeners.forEach((listener) => listener());
 }
@@ -43,6 +54,11 @@ export function setBackupStatus(status: string) {
   listeners.forEach((listener) => listener());
 }
 
+export function setBackupGitState(changedFiles: string[], ahead: number) {
+  snapshot = { ...snapshot, changedFiles, ahead };
+  listeners.forEach((listener) => listener());
+}
+
 export function setBackupConfig(next: BackupConfig) {
   backupConfig = next;
   notifyBackupsChanged();
@@ -55,7 +71,13 @@ export function setBackupIndex(next: BackupIndex) {
 
 export function parseBackupConfig(raw: string | null | undefined): BackupConfig | null {
   if (!raw?.trim()) return null;
-  return JSON.parse(raw) as BackupConfig;
+  const parsed = JSON.parse(raw) as BackupConfig & { lastRunAt?: string | null };
+  const { lastRunAt, ...current } = parsed;
+  return {
+    ...current,
+    lastScheduledRunAt: parsed.lastScheduledRunAt ?? lastRunAt ?? null,
+    lastManualRunAt: parsed.lastManualRunAt ?? null,
+  };
 }
 
 export function parseBackupIndex(raw: string | null | undefined): BackupIndex | null {
@@ -66,7 +88,12 @@ export function parseBackupIndex(raw: string | null | undefined): BackupIndex | 
 export function setBackupData(config: BackupConfig | null, index: BackupIndex | null) {
   if (config) backupConfig = config;
   if (index) backupIndex = index;
-  snapshot = { config: backupConfig, index: backupIndex, error: null, status: snapshot.status };
+  snapshot = {
+    ...snapshot,
+    config: backupConfig,
+    index: backupIndex,
+    error: null,
+  };
   notifyBackupsChanged();
 }
 
