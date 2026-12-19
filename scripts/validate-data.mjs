@@ -577,13 +577,15 @@ for (const [index, week] of usageWeeks.entries()) {
   checkIsoDateTime(week.takenAt, `${w}: takenAt`);
   checkIsoDateTime(week.resetAt, `${w}: resetAt`);
   for (const key of ['limitUsedPct', 'grokBotUsedPct']) {
+    // null — процент в снимке недоступен (например, снимок сделан уже после сброса лимита)
+    if (week[key] === null) continue;
     if (
       typeof week[key] !== 'number' ||
       !Number.isFinite(week[key]) ||
       week[key] < 0 ||
       week[key] > 100
     ) {
-      fail(`${w}: ${key} должен быть числом 0–100`);
+      fail(`${w}: ${key} должен быть числом 0–100 или null`);
     }
   }
   if (typeof week.sharedWithCursor !== 'boolean') {
@@ -605,9 +607,7 @@ for (const [index, week] of usageWeeks.entries()) {
     if (date < weekStart || date > weekEnd) {
       fail(`${w}: byDayUtc.${date} вне периода week`);
     }
-    if (typeof pct !== 'number' || !Number.isFinite(pct) || pct < 0 || pct > 100) {
-      fail(`${w}: byDayUtc.${date} должен быть числом 0–100`);
-    }
+    checkUsagePct(pct, `${w}: byDayUtc.${date}`);
   }
 
   if (!Array.isArray(week.byBot)) fail(`${w}: byBot должен быть массивом`);

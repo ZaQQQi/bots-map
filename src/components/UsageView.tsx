@@ -17,18 +17,29 @@ const usdFormat = new Intl.NumberFormat('ru-RU', {
   maximumFractionDigits: 2,
 });
 
-function formatPercent(value: UsagePct): string {
+function formatPercent(value: UsagePct | null | undefined): string {
+  if (value === null || value === undefined) return 'нет данных';
   if (typeof value === 'string') {
     return /^<\s*\d+(?:[.,]\d+)?$/.test(value) ? `${value}%` : value;
   }
   return `${numberFormat.format(value)}%`;
 }
 
+/** Числовое значение доли для полос: «<1» → 0,5; нет данных → 0. */
+function pctToNumber(value: UsagePct | null | undefined): number {
+  if (typeof value === 'number') return Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0;
+  if (typeof value === 'string') {
+    const match = /^<\s*(\d+(?:[.,]\d+)?)$/.exec(value.trim());
+    if (match) return Math.min(100, Number(match[1].replace(',', '.')) / 2);
+  }
+  return 0;
+}
+
 function formatCount(value: UsagePct): string {
   return typeof value === 'string' ? value : numberFormat.format(value);
 }
 
-function formatPercentageDelta(current: UsagePct, previous: UsagePct): string {
+function formatPercentageDelta(current: UsagePct | null, previous: UsagePct | null): string {
   if (typeof current !== 'number' || typeof previous !== 'number') return '—';
   const delta = current - previous;
   const sign = delta > 0 ? '+' : delta < 0 ? '−' : '';
@@ -52,7 +63,7 @@ function weekSelectLabel(week: UsageWeek): string {
 }
 
 type ComparisonProps =
-  | { current: UsagePct; previous: UsagePct | undefined; kind: 'percentage' }
+  | { current: UsagePct | null; previous: UsagePct | null | undefined; kind: 'percentage' }
   | { current: number; previous: number | undefined; kind: 'credits' };
 
 function Comparison({ current, previous, kind }: ComparisonProps) {
@@ -123,9 +134,9 @@ export function UsageView() {
               aria-label={`Израсходовано ${formatPercent(week.limitUsedPct)} лимита`}
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-valuenow={week.limitUsedPct}
+              aria-valuenow={week.limitUsedPct ?? undefined}
             >
-              <span className="usage-bar__fill" style={{ width: `${week.limitUsedPct}%` }} />
+              <span className="usage-bar__fill" style={{ width: `${pctToNumber(week.limitUsedPct)}%` }} />
             </div>
             <div className="usage-limit__title usage-limit__title--grok">
               <span>Доля Grok Bot</span>
@@ -137,14 +148,20 @@ export function UsageView() {
               aria-label={`Доля Grok Bot ${formatPercent(week.grokBotUsedPct)}`}
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-valuenow={week.grokBotUsedPct}
+              aria-valuenow={week.grokBotUsedPct ?? undefined}
             >
-              <span className="usage-bar__fill" style={{ width: `${week.grokBotUsedPct}%` }} />
+              <span className="usage-bar__fill" style={{ width: `${pctToNumber(week.grokBotUsedPct)}%` }} />
             </div>
-            <p className="usage-limit__summary">
-              Израсходовано {formatPercent(week.limitUsedPct)} лимита, из них Grok Bot{' '}
-              {formatPercent(week.grokBotUsedPct)}
-            </p>
+            {week.limitUsedPct === null && week.grokBotUsedPct === null ? (
+              <p className="usage-limit__summary">
+                Процент лимита за эту неделю в снимке недоступен (снимок сделан после сброса)
+              </p>
+            ) : (
+              <p className="usage-limit__summary">
+                Израсходовано {formatPercent(week.limitUsedPct)} лимита, из них Grok Bot{' '}
+                {formatPercent(week.grokBotUsedPct)}
+              </p>
+            )}
             {week.sharedWithCursor && (
               <p className="usage-shared">Лимит общий с Cursor</p>
             )}
@@ -213,7 +230,7 @@ export function UsageView() {
               <div className="usage-day" key={date}>
                 <strong className="usage-day__value">{formatPercent(value)}</strong>
                 <div className="usage-day__chart">
-                  <span className="usage-day__fill" style={{ height: `${value}%` }} />
+                  <span className="usage-day__fill" style={{ height: `${pctToNumber(value)}%` }} />
                 </div>
                 <span className="usage-day__date">{formatUsageDayRu(date)}</span>
               </div>

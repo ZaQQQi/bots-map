@@ -317,6 +317,7 @@ export interface UsageBot {
 
 export interface UsageRoutine {
   routine: string;
+  bot?: string;
   pct: UsagePct;
 }
 
@@ -324,14 +325,15 @@ export interface UsageWeek {
   week: string;
   takenAt: string;
   resetAt: string;
-  limitUsedPct: number;
-  grokBotUsedPct: number;
+  limitUsedPct: number | null;
+  grokBotUsedPct: number | null;
   sharedWithCursor: boolean;
   creditsLeftUsd: number;
-  byDayUtc: Record<string, number>;
+  byDayUtc: Record<string, UsagePct>;
   byBot: UsageBot[];
   byRoutine: UsageRoutine[];
   notFromRoutinePct: UsagePct;
+  byActivity?: { chats?: UsagePct; routines?: UsagePct; bot2bot?: UsagePct };
   note: string;
 }
 

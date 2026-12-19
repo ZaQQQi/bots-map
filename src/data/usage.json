@@ -1,6 +1,53 @@
 {
   "weeks": [
     {
+      "week": "2026-12-11..2026-12-18",
+      "takenAt": "2026-12-18T21:56+03:00",
+      "resetAt": "2026-12-25T18:09+03:00",
+      "limitUsedPct": null,
+      "grokBotUsedPct": null,
+      "sharedWithCursor": true,
+      "creditsLeftUsd": 0,
+      "byDayUtc": {
+        "2026-12-11": "<1",
+        "2026-12-12": 4,
+        "2026-12-13": 16,
+        "2026-12-14": 18,
+        "2026-12-15": 26,
+        "2026-12-16": 11,
+        "2026-12-17": 5,
+        "2026-12-18": 18
+      },
+      "byActivity": {
+        "chats": 59,
+        "routines": 24,
+        "bot2bot": 15
+      },
+      "byBot": [
+        { "bot": "Маня ВайбКодир Журнал", "pct": 35, "chats": 31, "bot2bot": 2, "routines": 2 },
+        { "bot": "Начальника", "pct": 18, "chats": 13, "bot2bot": "<1", "routines": 5 },
+        { "bot": "Wallet", "pct": 14, "chats": 5, "bot2bot": 2, "routines": 7 },
+        { "bot": "OpenMarket BOT", "pct": 12, "chats": 1, "bot2bot": 7, "routines": 4 },
+        { "bot": "С 0 до Сатоши", "pct": 9, "chats": 4, "bot2bot": 2, "routines": 3 },
+        { "bot": "спросилка", "pct": 7, "chats": 6, "bot2bot": "<1", "routines": 1 },
+        { "bot": "Обзор", "pct": 3, "chats": 1, "bot2bot": "<1", "routines": 2 }
+      ],
+      "byRoutine": [
+        { "routine": "Торговля по аналитике Крипто Ильи", "bot": "Wallet", "pct": 7 },
+        { "routine": "Контроль исполнения рутин ботов", "bot": "Начальника", "pct": 4 },
+        { "routine": "Ежедневная сверка линий сделок OpenMarket", "bot": "OpenMarket BOT", "pct": 3 },
+        { "routine": "Посты «С 0 до Сатоши» и демо-торговля BingX", "bot": "С 0 до Сатоши", "pct": 2 },
+        { "routine": "Список рутин для Карты ботов", "bot": "Маня ВайбКодир Журнал", "pct": 1 },
+        { "routine": "Список рутин для Карты ботов", "bot": "Wallet", "pct": 1 },
+        { "routine": "Навыки из гайдов Grok Bot (тест)", "bot": "спросилка", "pct": 1 },
+        { "routine": "Новый ролик Ильи → расшифровка в Wallet и OpenMarket BOT", "bot": "Обзор", "pct": 1 },
+        { "routine": "Список рутин для Карты ботов", "bot": "Обзор", "pct": 1 },
+        { "routine": "Остальные", "pct": "<1 каждая" }
+      ],
+      "notFromRoutinePct": 74,
+      "note": "Доли от всего расхода Grok Bot за последние 7 дней (11–18.12 UTC). Текущий процент лимита (17.9%) относится к новой неделе после сброса 18.12 в 18:09. Расход Cursor не включён."
+    },
+    {
       "week": "2026-12-04..2026-12-11",
       "takenAt": "2026-12-11T09:10+03:00",
       "resetAt": "2026-12-11T18:09+03:00",
