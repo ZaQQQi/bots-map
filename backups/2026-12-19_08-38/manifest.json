@@ -1,0 +1,72 @@
+{
+  "bots": [
+    {
+      "file": "bot-nachalnika.md",
+      "id": "nachalnika",
+      "name": "Начальника"
+    },
+    {
+      "file": "bot-wallet.md",
+      "id": "wallet",
+      "name": "Wallet"
+    },
+    {
+      "file": "bot-obzor.md",
+      "id": "obzor",
+      "name": "Обзор"
+    },
+    {
+      "file": "bot-openmarket_bot.md",
+      "id": "openmarket_bot",
+      "name": "OpenMarket BOT"
+    },
+    {
+      "file": "bot-indikatory.md",
+      "id": "indikatory",
+      "name": "Индикаторы"
+    },
+    {
+      "file": "bot-x_slezh.md",
+      "id": "x_slezh",
+      "name": "X слежение"
+    },
+    {
+      "file": "bot-x_posty.md",
+      "id": "x_posty",
+      "name": "X посты"
+    },
+    {
+      "file": "bot-pochta.md",
+      "id": "pochta",
+      "name": "Почта"
+    },
+    {
+      "file": "bot-zhurnal.md",
+      "id": "zhurnal",
+      "name": "Маня ВайбКодир Журнал"
+    },
+    {
+      "file": "bot-boty.md",
+      "id": "boty",
+      "name": "Маня ВайбКодир Боты"
+    },
+    {
+      "file": "bot-grafik.md",
+      "id": "grafik",
+      "name": "Маня ВайбКодир График"
+    },
+    {
+      "file": "bot-sprosilka.md",
+      "id": "sprosilka",
+      "name": "спросилка"
+    },
+    {
+      "file": "bot-satoshi.md",
+      "id": "satoshi",
+      "name": "С 0 до Сатоши"
+    }
+  ],
+  "createdAt": "2026-12-19T08:38:58+03:00",
+  "dataUpdatedAt": "2026-12-18",
+  "trigger": "schedule"
+}
