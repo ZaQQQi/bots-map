@@ -1249,7 +1249,7 @@
       "routineId": "r_obzor_video",
       "type": "improvement",
       "severity": "low",
-      "status": "sent",
+      "status": "fixed",
       "title": "Повторные вызовы вебхука по одному ролику тратят запуски рутины",
       "text": "Открыто по пятничному отчёту Обзора 18.12. 16.12 в 13:24, через несколько минут после успешной обработки ролика, пришёл повторный вебхук по тому же видео. Рутина корректно пропустила его, но сам повторный вызов потратил запуск.",
       "proposals": [
@@ -1261,7 +1261,7 @@
           "recommended": true
         }
       ],
-      "resolvedAt": null,
+      "resolvedAt": "2026-12-19",
       "sentAt": "2026-12-19T17:04:23+03:00",
       "appliedActions": [
         "a-mxtzw3lrneqw",
@@ -1269,7 +1269,9 @@
       ],
       "chosenProposals": [
         2
-      ]
+      ],
+      "dispatchedAt": "2026-12-19T18:39:00+03:00",
+      "fixNote": "Обзор 19.12: ilya_watch.py переведён в резервный режим с задержкой 18 мин и проверкой ZaQQQi/trader-bot-exchange (youtube/out и youtube), processed.json и runs.jsonl. Если ПК уже выложил ролик, вебхук не шлётся; если нет — уходит как резерв. Trader Journal не трогали."
     },
     {
       "id": "n-067",
