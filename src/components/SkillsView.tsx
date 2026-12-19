@@ -220,6 +220,7 @@ export function SkillsView() {
   const [botFilter, setBotFilter] = useState('');
   const [whereFilter, setWhereFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [botStateFilter, setBotStateFilter] = useState('');
   const [onlyUnverified, setOnlyUnverified] = useState(false);
   const [expanded, setExpanded] = useState<Record<string, boolean>>(
     botId ? { [botId]: true } : {},
@@ -252,9 +253,10 @@ export function SkillsView() {
     if (botFilter && bot.id !== botFilter) return false;
     if (onlyUnverified && (bot.unverified?.length ?? 0) === 0) return false;
     if (whereFilter && !(bot.scripts ?? []).some((script) => script.where === whereFilter)) return false;
+    if (botStateFilter && (bot.profile?.state ?? 'unknown') !== botStateFilter) return false;
     if (statusFilter && !(bot.scripts ?? []).some((script) => script.status === statusFilter)) return false;
     return botMatchesQuery(bot, query);
-  }), [bots, botFilter, whereFilter, statusFilter, onlyUnverified, query]);
+  }), [bots, botFilter, botStateFilter, whereFilter, statusFilter, onlyUnverified, query]);
 
   const tabs: { id: TabId; label: string }[] = [
     { id: 'description', label: skillsData.labels?.tabs?.description ?? 'Описание' },
@@ -299,6 +301,14 @@ export function SkillsView() {
             <select className="filter-select" value={botFilter} onChange={(e) => setBotFilter(e.target.value)}>
               <option value="">Все боты</option>
               {bots.map((bot) => <option key={bot.id} value={bot.id}>{bot.profile?.name ?? bot.id}</option>)}
+            </select>
+            <select className="filter-select" value={botStateFilter} onChange={(e) => setBotStateFilter(e.target.value)}>
+              <option value="">Статус бота: все</option>
+              {Object.entries(skillsData.labels?.botState ?? {})
+                .filter(([value]) => value !== 'unknown' || bots.some((bot) => (bot.profile?.state ?? 'unknown') === 'unknown'))
+                .map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
+                ))}
             </select>
             <select className="filter-select" value={whereFilter} onChange={(e) => setWhereFilter(e.target.value)}>
               <option value="">Где скрипты: все</option>
